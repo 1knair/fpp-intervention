@@ -12,7 +12,7 @@ python -m venv .venv
 ## 2. Add your private inputs
 
 - `data/raw/` holds the original simulator `.plt` files
-- `data/clinical_assessment.csv` holds the REDCap assessment export
+- `data/clinical_assessment.csv` holds the REDCap assessment export (the clinician's scores & ratings)
 - `data/mappings/redcap_mapping.csv` matches participant IDs to assessment record IDs
 
 Set different paths in `config/settings.csv` if needed
