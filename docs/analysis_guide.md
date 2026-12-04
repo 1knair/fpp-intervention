@@ -1,89 +1,42 @@
-# Analysis inputs / outputs
+# Analysis guide
 
-## Setup
+> [!NOTE]
+> **The Goal**
+> We turn raw simulator drives into driving features and match them to the clinician's assessment
+>
+> - **Regression** checks how well the features predict the ratings & scores
+> - **ANOVA** compares the ratings & scores across T1, T2 and T3
 
-```bat
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
+Run from the project folder in CMD/PowerShell. README contains setup and input paths
 
-config/settings.csv is included with project-relative defaults; place private study data at those paths or edit settings.csv
+## 1. Prepare
 
-Study data and generated outputs stay out of Git
+- **Inputs** - raw drives + REDCap assessment + `redcap_mapping.csv`
+- **Config** - you can change the paths, split seed (`11`) and test fraction (`.2`) in `settings.csv`. All visits from 1 person stay together
+- **Run** - `.venv\Scripts\python.exe run_project.py prepare`
+- **Outputs** - cleaned drives in `outputs/data/`. Open `outputs/data/model_inputs/model_data.csv`
+  - 1 row per drive/visit with features, ratings, scores and split/fold
+  - Already have this table? `prepare` keeps the feature values and updates the ratings and split. Move it out first if you want to rebuild features
 
-## Config
+## 2. Regression
 
-| CSV | Job |
-| --- | --- |
-| experiments.csv | enabled experiments, feature set, target set, model/settings |
-| feature_sets.csv | feature names in each set, one per line inside the cell |
-| target_sets.csv | rating names in each custom set, one per line inside the cell |
-| scores.csv | scores (existing) and prediction ranges |
-| settings.csv | default project-relative data/output paths and run settings |
+- **Inputs** - `model_data.csv` from *prepare*
+- **Config** - 1 row in `experiments.csv` = 1 experiment
+  - `enabled`: `true` runs the row. Mixed Ridge and General Ridge are on by default
+  - `feature_set`: what goes into the model. Pick a set from `feature_sets.csv`
+  - `target_set`: which ratings to test and add into a custom score. Pick a set from `target_sets.csv`. The 2 demo rows use the assessment scores from `scores.csv`
+  - `model`: `linear`, `ridge` or `neural_net`. Ridge and NN use `alpha`. NN also uses `hidden_layers` (1 size per line), `max_iter` and `seed`
+  - `test_all_ratings`: test every rating. `test_feature_subsets`: also try smaller combos of features. Both are off by default
+- **Run** - `.venv\Scripts\python.exe run_project.py regression`
+- **Outputs** - newest regression folder in `outputs/runs/`
+  - `validation/` and `test/` each have metrics and predictions
+  - In `metrics.csv`, you can compare `mae` with `baseline_mae`
 
-Feature names must have extraction code; adding a name to a CSV does not create a new calculation
+## 3. ANOVA
 
-## Prepared inputs
-
-Keep these under outputs/data/model_inputs unless settings.csv points model_data elsewhere:
-
-| File | Required content |
-| --- | --- |
-| model_labels.csv | recording_id, participant_id, visit, split, fold, rating cols, score cols |
-| drive_mapping.csv | approved drive mapping, including recording_id, participant_id, visit, record_id, scenario_id, label_status and score_field |
-| event_anchors.csv | scenario landmarks for barrels/humps, including scenario_id |
-| question_labels.csv | assessment-field definitions used by ANOVA |
-| model_data.csv | one row per visit: IDs/splits + numeric features + ratings/scores |
-| model_data_sources.json | feature/rating names and source info; regression reads its ratings list |
-
-outputs/data/joined_visits/visit_sources.csv links each recording_id to output_path and records the source policy
-
-Those paths point to prepared single-source or joined telemetry CSVs; the extractors use simulator headers such as Sim Time, Velocity, Acceleration, Brake Pedal Force, Signs and Events
-
-For ANOVA, assessment_file in settings.csv points to the private assessment export with record_id, redcap_event_name and the mapped rating/score fields
-
-Real participant mappings, telemetry, ratings and predictions are not included in this repository
-
-## Run
-
-```bat
-.venv\Scripts\python.exe run_project.py inputs
-.venv\Scripts\python.exe run_project.py regression
-.venv\Scripts\python.exe run_project.py anova
-```
-
-inputs rebuilds model_data.csv, model_data_sources.json and feature_windows.csv from prepared sources; it keeps matched labels and existing participant splits
-
-regression trains fresh models and writes a new named timestamped folder under outputs/runs:
-
-```text
-<run_name>__<timestamp>/
-    config/
-    experiments.json
-    validation/
-        metrics.csv
-        rating_metrics.csv
-        predictions.csv
-        experiments.json
-    test/
-        metrics.csv
-        rating_metrics.csv
-        predictions.csv
-        experiments.json
-```
-
-metrics.csv holds custom/existing score results; rating_metrics.csv holds individual rating results; predictions.csv holds actual/predicted/baseline values per visit
-
-Metric cols include experiment, feature_set, target_set, features, target_variables, score, method, model, mae, baseline_mae, result, visits, people, type, target, feature_subset, rmse, baseline_rmse and r2
-
-ANOVA writes its own all_clinician_visit_changes__<timestamp> folder with metrics.csv, clinician_scores.csv, question_fields.csv, settings.json and config copies
-
-ANOVA compares ratings/scores across visits; it does not train feature models
-
-## Scope
-
-The runnable analysis starts from approved matched labels and prepared drive sources
-
-Raw cleaning, full-motion recovery, approved drive selection and restart joining happened upstream; these three commands do not recreate every preparation step from loose raw files
-
-Older representation/CNN code is not moved or replaced by this addition
+- **Inputs** - REDCap assessment + tables from *prepare*
+- **Config** - `settings.csv` has the assessment path and ANOVA settings. Keep the defaults for a normal run
+- **Run** - `.venv\Scripts\python.exe run_project.py anova`
+- **Outputs** - newest `all_clinician_visit_changes__…` folder in `outputs/runs/`
+  - `metrics.csv`: means for T1/2/3 and p-values
+  - `clinician_scores.csv`: the assessment values you used

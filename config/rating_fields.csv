@@ -1,0 +1,176 @@
+visit,scenario_id,field,rating,kind,segment,question_key
+T1,2.0,att_1_sn2,roundabout_scan_error,yes_no_error,Roundabout,Roundabout | scan for traffic | yes_no_error
+T1,2.0,ef_1_sn2,safety_roundabout,safety_severity,Roundabout,Roundabout | yield to traffic if necessary | safety_severity
+T1,2.0,wm_1_sn2,roundabout_remember_exit_error,yes_no_error,Roundabout,Roundabout | remembers correct exit | yes_no_error
+T1,2.0,att_2_sn2,roundabout_take_exit_error,no_or_cued_error,Roundabout,Roundabout | takes correct exit | no_or_cued_error
+T1,2.0,att_3_sn2,collision1_notice_error,yes_no_error,Collision Avoidance,Collision Avoidance | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T1,2.0,ef_2_sn2,safety_collision1,safety_severity,Collision Avoidance,Collision Avoidance | hit brakes to avoid a crash | safety_severity
+T1,2.0,rt_1_sn2,collision1_brake_timing_error,yes_no_error,Collision Avoidance,Collision Avoidance | hit brakes in time to avoid a crash | yes_no_error
+T1,2.0,att_4_sn2,hump1_error,yes_no_error,Speed Hump,Speed Hump | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T1,2.0,att_5_sn2,left1_scan_error,yes_no_error,Unprotected Left 1,Unprotected Left 1 | scans for traffic and other road users | yes_no_error
+T1,2.0,ef_3_sn2,safety_left1,safety_severity,Unprotected Left 1,Unprotected Left 1 | yield to traffic if necessary | safety_severity
+T1,2.0,att_6_sn2,collision2_notice_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T1,2.0,ef_4_sn2,safety_collision2,safety_severity,Collisions Avoid 2,Collisions Avoid 2 | hit brakes to avoid a crash | safety_severity
+T1,2.0,rt_2_sn2,collision2_brake_timing_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | hit brakes in time to avoid a crash | yes_no_error
+T1,2.0,att_7_sn2,left2_scan_error,yes_no_error,Unprotected Left 2 PED X,Unprotected Left 2 PED X | scans for traffic and other road users | yes_no_error
+T1,2.0,ef_5_sn2,safety_left2,safety_severity,Unprotected Left 2 PED X,Unprotected Left 2 PED X | yield to traffic if necessary | safety_severity
+T1,2.0,ef_6_sn2,safety_pedestrian,safety_severity,Unprotected Left 2 PED X,Unprotected Left 2 PED X | yield to pedestrian | safety_severity
+T1,2.0,att_8_sn2,stop_scan_error,yes_no_error,Straight Intersection with Stop with Cyclists,Straight Intersection with Stop with Cyclists | scans for traffic and other road users | yes_no_error
+T1,2.0,ef_7_sn2,safety_straight_stop,safety_severity,Straight Intersection with Stop with Cyclists,Straight Intersection with Stop with Cyclists | yield to traffic if necessary | safety_severity
+T1,2.0,ef_8_sn2,safety_cyclist,safety_severity,Straight Intersection with Stop with Cyclists,Straight Intersection with Stop with Cyclists | yield to cyclists | safety_severity
+T1,2.0,att_9_sn2,hump2_error,yes_no_error,Speed Hump 2,Speed Hump 2 | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T1,2.0,att_10_sn2,four_lane_error,yes_no_error,Four Lane,Four Lane | speeds up to at least 40 mph | yes_no_error
+T1,2.0,att_11_sn2,lane_notice_error,yes_no_error,Lane Closure,Lane Closure | driver notices lane is closed ahead | yes_no_error
+T1,2.0,ef_9_sn2,safety_lane_change,safety_severity,Lane Closure,Lane Closure | driver makes lane change before reaching barrels | safety_severity
+T1,2.0,ef_10_sn2,safety_lane_flow,safety_severity,Lane Closure,Lane Closure | stays in the flow of surrounding traffic | safety_severity
+T1,2.0,att_12_sn2,school_entry_error,yes_no_error,School Zone,School Zone | adjusting speed down to less than or equal to 20 mph at school speed limit sign | yes_no_error
+T1,2.0,wm_2_sn2,school_memory_error,yes_no_error,School Zone,School Zone | remembers previous speed 40 mph at end school zone | yes_no_error
+T1,2.0,att_13_sn2,resume_speed_error,yes_no_error,School Zone,School Zone | resume previous speed at end school zone | yes_no_error
+T1,2.0,wm_3_sn2,kfc_remember_error,yes_no_error,Enter KFC,Enter KFC | remembers to enter kfc | yes_no_error
+T1,2.0,att_14_sn2,kfc_locate_error,no_or_cued_error,Enter KFC,Enter KFC | locates entrance to kfc | no_or_cued_error
+T1,2.0,ef_11_sn2,safety_kfc_entry,safety_severity,Enter KFC,Enter KFC | choose between 3 entrances to enter kfc safest safe unsafe | safety_severity
+T1,2.0,wm_4_sn2,drive_thru_remember_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | remembers to enter drive thru lane | yes_no_error
+T1,2.0,att_15_sn2,drive_thru_locate_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | locates entrance to drive thru lane | yes_no_error
+T1,2.0,ef_12_sn2,safety_kfc_path,safety_severity,Enter and Exit Drivethru,Enter and Exit Drivethru | maneuver to enter drive thru lane | safety_severity
+T1,2.0,att_16_sn2,kfc_exit_scan_error,yes_no_error,Exit KFC,Exit KFC | scans traffic in parking lot avoids any obstacles and proceeds to exit of choice | yes_no_error
+T1,2.0,ef_13_sn2,safety_kfc_exit,safety_severity,Exit KFC,Exit KFC | choose exit and continue on route safest safe unsafe | safety_severity
+T2,1.0,att_1_210277_v2,roundabout_scan_error,yes_no_error,Roundabout,Roundabout | scan for traffic | yes_no_error
+T2,1.0,ef_1_39a929_v2,safety_roundabout,safety_severity,Roundabout,Roundabout | yield to traffic if necessary | safety_severity
+T2,1.0,wm_1_23e4f0_v2,roundabout_remember_exit_error,yes_no_error,Roundabout,Roundabout | remembers correct exit | yes_no_error
+T2,1.0,att_2_e68fd6_v2,roundabout_take_exit_error,no_or_cued_error,Roundabout,Roundabout | takes correct exit | no_or_cued_error
+T2,1.0,att_3_35e868_v2,collision1_notice_error,yes_no_error,Collision Avoidance,Collision Avoidance | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T2,1.0,ef_2_392e5b_v2,safety_collision1,safety_severity,Collision Avoidance,Collision Avoidance | hit brakes to avoid a crash | safety_severity
+T2,1.0,rt_1_a8a6be_v2,collision1_brake_timing_error,yes_no_error,Collision Avoidance,Collision Avoidance | hit brakes in time to avoid a crash | yes_no_error
+T2,1.0,att_4_616cd0_v2,hump1_error,yes_no_error,Speed Hump,Speed Hump | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T2,1.0,att_5_ff03e9_v2,left1_scan_error,yes_no_error,Unprotected Left 1 PED X,Unprotected Left 1 PED X | scans for traffic and other road users | yes_no_error
+T2,1.0,ef_3_5257ff_v2,safety_left1,safety_severity,Unprotected Left 1 PED X,Unprotected Left 1 PED X | yield to traffic if necessary | safety_severity
+T2,1.0,ef_4_77e999_v2,safety_pedestrian,safety_severity,Unprotected Left 1 PED X,Unprotected Left 1 PED X | yield to pedestrian | safety_severity
+T2,1.0,att_6_6f2fe7_v2,left2_scan_error,yes_no_error,Unprotected Left 2 Cyclist,Unprotected Left 2 Cyclist | scans for traffic and other road users | yes_no_error
+T2,1.0,ef_5_2fc8bb_v2,safety_left2,safety_severity,Unprotected Left 2 Cyclist,Unprotected Left 2 Cyclist | yield to traffic if necessary | safety_severity
+T2,1.0,ef_6_4050bd_v2,safety_cyclist,safety_severity,Unprotected Left 2 Cyclist,Unprotected Left 2 Cyclist | yield to cyclists | safety_severity
+T2,1.0,att_7_31e28a_v2,collision2_notice_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T2,1.0,ef_7_ec1a1e_v2,safety_collision2,safety_severity,Collisions Avoid 2,Collisions Avoid 2 | hit brakes to avoid a crash | safety_severity
+T2,1.0,rt_2_9d8070_v2,collision2_brake_timing_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | hit brakes in time to avoid a crash | yes_no_error
+T2,1.0,att_8_c47711_v2,stop_scan_error,yes_no_error,Straight Intersection with Stop,Straight Intersection with Stop | scans for traffic and other road users | yes_no_error
+T2,1.0,ef_8_f2507b_v2,safety_straight_stop,safety_severity,Straight Intersection with Stop,Straight Intersection with Stop | yield to traffic if necessary | safety_severity
+T2,1.0,att_9_69ddb8_v2,hump2_error,yes_no_error,Speed Hump 2,Speed Hump 2 | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T2,1.0,att_10_6b77f5_v2,four_lane_error,yes_no_error,Four Lane,Four Lane | speeds up to at least 40 mph | yes_no_error
+T2,1.0,att_11_d28a34_v2,school_entry_error,yes_no_error,School Zone,School Zone | adjusting speed down to less than or equal to 20 mph at school speed limit sign | yes_no_error
+T2,1.0,wm_2_7e93a3_v2,school_memory_error,yes_no_error,School Zone,School Zone | remembers previous speed 40 mph at end school zone | yes_no_error
+T2,1.0,att_12_367a07_v2,resume_speed_error,yes_no_error,School Zone,School Zone | resume previous speed at end school zone | yes_no_error
+T2,1.0,att_13_b67010_v2,lane_notice_error,yes_no_error,Lane Closure,Lane Closure | driver notices lane is closed ahead | yes_no_error
+T2,1.0,ef_9_1cf3d1_v2,safety_lane_change,safety_severity,Lane Closure,Lane Closure | driver makes lane change before reaching barrels | safety_severity
+T2,1.0,ef_10_092573_v2,safety_lane_flow,safety_severity,Lane Closure,Lane Closure | stays in the flow of surrounding traffic | safety_severity
+T2,1.0,wm_3_166652_v2,kfc_remember_error,yes_no_error,Enter KFC,Enter KFC | remembers to enter kfc | yes_no_error
+T2,1.0,att_14_1199a1_v2,kfc_locate_error,no_or_cued_error,Enter KFC,Enter KFC | locates entrance to kfc | no_or_cued_error
+T2,1.0,ef_11_bac2ac_v2,safety_kfc_entry,safety_severity,Enter KFC,Enter KFC | choose between 3 entrances to enter kfc safest safe unsafe | safety_severity
+T2,1.0,wm_4_5dbc1a_v2,drive_thru_remember_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | remembers to enter drive thru lane | yes_no_error
+T2,1.0,att_15_627827_v2,drive_thru_locate_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | locates entrance to drive thru lane | yes_no_error
+T2,1.0,ef_12_2a2f18_v2,safety_kfc_path,safety_severity,Enter and Exit Drivethru,Enter and Exit Drivethru | maneuver to enter drive thru lane | safety_severity
+T2,1.0,att_16_d63381_v2,kfc_exit_scan_error,yes_no_error,Exit KFC,Exit KFC | scans traffic in parking lot avoids any obstacles and proceeds to exit of choice | yes_no_error
+T2,1.0,ef_13_b176f9_v2,safety_kfc_exit,safety_severity,Exit KFC,Exit KFC | choose exit and continue on route safest safe unsafe | safety_severity
+T3,3.0,att_13_b67010_v2_c4ad17,lane_notice_error,yes_no_error,Lane Closure,Lane Closure | driver notices lane is closed ahead | yes_no_error
+T3,3.0,ef_9_1cf3d1_v2_fdca91,safety_lane_change,safety_severity,Lane Closure,Lane Closure | driver makes lane change before reaching barrels | safety_severity
+T3,3.0,ef_10_092573_v2_8121ac,safety_lane_flow,safety_severity,Lane Closure,Lane Closure | stays in the flow of surrounding traffic | safety_severity
+T3,3.0,att_1_210277_v2_65a7b5,roundabout_scan_error,yes_no_error,Roundabout,Roundabout | scan for traffic | yes_no_error
+T3,3.0,ef_1_39a929_v2_88a018,safety_roundabout,safety_severity,Roundabout,Roundabout | yield to traffic if necessary | safety_severity
+T3,3.0,wm_1_23e4f0_v2_c2b6cc,roundabout_remember_exit_error,yes_no_error,Roundabout,Roundabout | remembers correct exit | yes_no_error
+T3,3.0,att_2_e68fd6_v2_d13932,roundabout_take_exit_error,no_or_cued_error,Roundabout,Roundabout | takes correct exit | no_or_cued_error
+T3,3.0,att_4_616cd0_v2_b9ce7e,hump1_error,yes_no_error,Speed Hump,Speed Hump | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T3,3.0,att_6_6f2fe7_v2_eaf819,left1_scan_error,yes_no_error,Unprotected Left 1 Cyclist,Unprotected Left 1 Cyclist | scans for traffic and other road users | yes_no_error
+T3,3.0,ef_5_2fc8bb_v2_b5e336,safety_left1,safety_severity,Unprotected Left 1 Cyclist,Unprotected Left 1 Cyclist | yield to traffic if necessary | safety_severity
+T3,3.0,ef_6_4050bd_v2_284e0f,safety_cyclist,safety_severity,Unprotected Left 1 Cyclist,Unprotected Left 1 Cyclist | yield to cyclists | safety_severity
+T3,3.0,att_5_ff03e9_v2_b0e3df,left2_scan_error,yes_no_error,Unprotected left 2,Unprotected left 2 | scans for traffic and other road users | yes_no_error
+T3,3.0,ef_3_5257ff_v2_dfba0e,safety_left2,safety_severity,Unprotected left 2,Unprotected left 2 | yield to traffic if necessary | safety_severity
+T3,3.0,att_3_35e868_v2_422e45,collision1_notice_error,yes_no_error,Collision Avoidance,Collision Avoidance | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T3,3.0,ef_2_392e5b_v2_ef0049,safety_collision1,safety_severity,Collision Avoidance,Collision Avoidance | hit brakes to avoid a crash | safety_severity
+T3,3.0,rt_1_a8a6be_v2_a4a0df,collision1_brake_timing_error,yes_no_error,Collision Avoidance,Collision Avoidance | hit brakes in time to avoid a crash | yes_no_error
+T3,3.0,att_8_c47711_v2_bb1020,stop_scan_error,yes_no_error,Straight Intersection with Stop,Straight Intersection with Stop | scans for traffic and other road users | yes_no_error
+T3,3.0,ef_8_f2507b_v2_d7c7fd,safety_straight_stop,safety_severity,Straight Intersection with Stop,Straight Intersection with Stop | yield to traffic if necessary | safety_severity
+T3,3.0,att_9_69ddb8_v2_c12cc9,hump2_error,yes_no_error,Speed Hump 2,Speed Hump 2 | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T3,3.0,ef_4_77e999_v2_fd0de4,safety_pedestrian,safety_severity,PED X,PED X | yield to pedestrian | safety_severity
+T3,3.0,att_7_31e28a_v2_c2bc47,collision2_notice_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T3,3.0,ef_7_ec1a1e_v2_277a14,safety_collision2,safety_severity,Collisions Avoid 2,Collisions Avoid 2 | hit brakes to avoid a crash | safety_severity
+T3,3.0,rt_2_9d8070_v2_f01c7f,collision2_brake_timing_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | hit brakes in time to avoid a crash | yes_no_error
+T3,3.0,att_10_6b77f5_v2_e31a79,four_lane_error,yes_no_error,Four Lane,Four Lane | speeds up to at least 40 mph | yes_no_error
+T3,3.0,att_11_d28a34_v2_7b45b9,school_entry_error,yes_no_error,School Zone,School Zone | adjusting speed down to less than or equal to 20 mph at school speed limit sign | yes_no_error
+T3,3.0,wm_2_7e93a3_v2_ff61a7,school_memory_error,yes_no_error,School Zone,School Zone | remembers previous speed 40 mph at end school zone | yes_no_error
+T3,3.0,att_12_367a07_v2_caf5d5,resume_speed_error,yes_no_error,School Zone,School Zone | resume previous speed at end school zone | yes_no_error
+T3,3.0,wm_3_166652_v2_156d31,kfc_remember_error,yes_no_error,Enter KFC,Enter KFC | remembers to enter kfc | yes_no_error
+T3,3.0,att_14_1199a1_v2_c55e95,kfc_locate_error,no_or_cued_error,Enter KFC,Enter KFC | locates entrance to kfc | no_or_cued_error
+T3,3.0,ef_11_bac2ac_v2_f9a7ab,safety_kfc_entry,safety_severity,Enter KFC,Enter KFC | choose between 3 entrances to enter kfc safest safe unsafe | safety_severity
+T3,3.0,wm_4_5dbc1a_v2_9d0afa,drive_thru_remember_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | remembers to enter drive thru lane | yes_no_error
+T3,3.0,att_15_627827_v2_b0fc65,drive_thru_locate_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | locates entrance to drive thru lane | yes_no_error
+T3,3.0,ef_12_2a2f18_v2_2c10de,safety_kfc_path,safety_severity,Enter and Exit Drivethru,Enter and Exit Drivethru | maneuver to enter drive thru lane | safety_severity
+T3,3.0,att_16_d63381_v2_bbb385,kfc_exit_scan_error,yes_no_error,Exit KFC,Exit KFC | scans traffic in parking lot avoids any obstacles and proceeds to exit of choice | yes_no_error
+T3,3.0,ef_13_b176f9_v2_77899e,safety_kfc_exit,safety_severity,Exit KFC,Exit KFC | choose exit and continue on route safest safe unsafe | safety_severity
+T1,1.0,att_1_210277,roundabout_scan_error,yes_no_error,Roundabout,Roundabout | scan for traffic | yes_no_error
+T1,1.0,ef_1_39a929,safety_roundabout,safety_severity,Roundabout,Roundabout | yield to traffic if necessary | safety_severity
+T1,1.0,wm_1_23e4f0,roundabout_remember_exit_error,yes_no_error,Roundabout,Roundabout | remembers correct exit | yes_no_error
+T1,1.0,att_2_e68fd6,roundabout_take_exit_error,no_or_cued_error,Roundabout,Roundabout | takes correct exit | no_or_cued_error
+T1,1.0,att_3_35e868,collision1_notice_error,yes_no_error,Collision Avoidance,Collision Avoidance | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T1,1.0,ef_2_392e5b,safety_collision1,safety_severity,Collision Avoidance,Collision Avoidance | hit brakes to avoid a crash | safety_severity
+T1,1.0,rt_1_a8a6be,collision1_brake_timing_error,yes_no_error,Collision Avoidance,Collision Avoidance | hit brakes in time to avoid a crash | yes_no_error
+T1,1.0,att_4_616cd0,hump1_error,yes_no_error,Speed Hump,Speed Hump | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T1,1.0,att_5_ff03e9,left1_scan_error,yes_no_error,Unprotected Left 1 PED X,Unprotected Left 1 PED X | scans for traffic and other road users | yes_no_error
+T1,1.0,ef_3_5257ff,safety_left1,safety_severity,Unprotected Left 1 PED X,Unprotected Left 1 PED X | yield to traffic if necessary | safety_severity
+T1,1.0,ef_4_77e999,safety_pedestrian,safety_severity,Unprotected Left 1 PED X,Unprotected Left 1 PED X | yield to pedestrian | safety_severity
+T1,1.0,att_6_6f2fe7,left2_scan_error,yes_no_error,Unprotected Left 2 Cyclist,Unprotected Left 2 Cyclist | scans for traffic and other road users | yes_no_error
+T1,1.0,ef_5_2fc8bb,safety_left2,safety_severity,Unprotected Left 2 Cyclist,Unprotected Left 2 Cyclist | yield to traffic if necessary | safety_severity
+T1,1.0,ef_6_4050bd,safety_cyclist,safety_severity,Unprotected Left 2 Cyclist,Unprotected Left 2 Cyclist | yield to cyclists | safety_severity
+T1,1.0,att_7_31e28a,collision2_notice_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T1,1.0,ef_7_ec1a1e,safety_collision2,safety_severity,Collisions Avoid 2,Collisions Avoid 2 | hit brakes to avoid a crash | safety_severity
+T1,1.0,rt_2_9d8070,collision2_brake_timing_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | hit brakes in time to avoid a crash | yes_no_error
+T1,1.0,att_8_c47711,stop_scan_error,yes_no_error,Straight Intersection with Stop,Straight Intersection with Stop | scans for traffic and other road users | yes_no_error
+T1,1.0,ef_8_f2507b,safety_straight_stop,safety_severity,Straight Intersection with Stop,Straight Intersection with Stop | yield to traffic if necessary | safety_severity
+T1,1.0,att_9_69ddb8,hump2_error,yes_no_error,Speed Hump 2,Speed Hump 2 | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T1,1.0,att_10_6b77f5,four_lane_error,yes_no_error,Four Lane,Four Lane | speeds up to at least 40 mph | yes_no_error
+T1,1.0,att_11_d28a34,school_entry_error,yes_no_error,School Zone,School Zone | adjusting speed down to less than or equal to 20 mph at school speed limit sign | yes_no_error
+T1,1.0,wm_2_7e93a3,school_memory_error,yes_no_error,School Zone,School Zone | remembers previous speed 40 mph at end school zone | yes_no_error
+T1,1.0,att_12_367a07,resume_speed_error,yes_no_error,School Zone,School Zone | resume previous speed at end school zone | yes_no_error
+T1,1.0,att_13_b67010,lane_notice_error,yes_no_error,Lane Closure,Lane Closure | driver notices lane is closed ahead | yes_no_error
+T1,1.0,ef_9_1cf3d1,safety_lane_change,safety_severity,Lane Closure,Lane Closure | driver makes lane change before reaching barrels | safety_severity
+T1,1.0,ef_10_092573,safety_lane_flow,safety_severity,Lane Closure,Lane Closure | stays in the flow of surrounding traffic | safety_severity
+T1,1.0,wm_3_166652,kfc_remember_error,yes_no_error,Enter KFC,Enter KFC | remembers to enter kfc | yes_no_error
+T1,1.0,att_14_1199a1,kfc_locate_error,no_or_cued_error,Enter KFC,Enter KFC | locates entrance to kfc | no_or_cued_error
+T1,1.0,ef_11_bac2ac,safety_kfc_entry,safety_severity,Enter KFC,Enter KFC | choose between 3 entrances to enter kfc safest safe unsafe | safety_severity
+T1,1.0,wm_4_5dbc1a,drive_thru_remember_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | remembers to enter drive thru lane | yes_no_error
+T1,1.0,att_15_627827,drive_thru_locate_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | locates entrance to drive thru lane | yes_no_error
+T1,1.0,ef_12_2a2f18,safety_kfc_path,safety_severity,Enter and Exit Drivethru,Enter and Exit Drivethru | maneuver to enter drive thru lane | safety_severity
+T1,1.0,att_16_d63381,kfc_exit_scan_error,yes_no_error,Exit KFC,Exit KFC | scans traffic in parking lot avoids any obstacles and proceeds to exit of choice | yes_no_error
+T1,1.0,ef_13_b176f9,safety_kfc_exit,safety_severity,Exit KFC,Exit KFC | choose exit and continue on route safest safe unsafe | safety_severity
+T2,2.0,att_1_sn2_v2,roundabout_scan_error,yes_no_error,Roundabout,Roundabout | scan for traffic | yes_no_error
+T2,2.0,ef_1_sn2_v2,safety_roundabout,safety_severity,Roundabout,Roundabout | yield to traffic if necessary | safety_severity
+T2,2.0,wm_1_sn2_v2,roundabout_remember_exit_error,yes_no_error,Roundabout,Roundabout | remembers correct exit | yes_no_error
+T2,2.0,att_2_sn2_v2,roundabout_take_exit_error,no_or_cued_error,Roundabout,Roundabout | takes correct exit | no_or_cued_error
+T2,2.0,att_3_sn2_v2,collision1_notice_error,yes_no_error,Collision Avoidance,Collision Avoidance | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T2,2.0,ef_2_sn2_v2,safety_collision1,safety_severity,Collision Avoidance,Collision Avoidance | hit brakes to avoid a crash | safety_severity
+T2,2.0,rt_1_sn2_v2,collision1_brake_timing_error,yes_no_error,Collision Avoidance,Collision Avoidance | hit brakes in time to avoid a crash | yes_no_error
+T2,2.0,att_4_sn2_v2,hump1_error,yes_no_error,Speed Hump,Speed Hump | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T2,2.0,att_5_sn2_v2,left1_scan_error,yes_no_error,Unprotected Left 1,Unprotected Left 1 | scans for traffic and other road users | yes_no_error
+T2,2.0,ef_3_sn2_v2,safety_left1,safety_severity,Unprotected Left 1,Unprotected Left 1 | yield to traffic if necessary | safety_severity
+T2,2.0,att_6_sn2_v2,collision2_notice_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | notice car in a timely fashion to avoid a collision with car pulling out in path | yes_no_error
+T2,2.0,ef_4_sn2_v2,safety_collision2,safety_severity,Collisions Avoid 2,Collisions Avoid 2 | hit brakes to avoid a crash | safety_severity
+T2,2.0,rt_2_sn2_v2,collision2_brake_timing_error,yes_no_error,Collisions Avoid 2,Collisions Avoid 2 | hit brakes in time to avoid a crash | yes_no_error
+T2,2.0,att_7_sn2_v2,left2_scan_error,yes_no_error,Unprotected Left 2 PED X,Unprotected Left 2 PED X | scans for traffic and other road users | yes_no_error
+T2,2.0,ef_5_sn2_v2,safety_left2,safety_severity,Unprotected Left 2 PED X,Unprotected Left 2 PED X | yield to traffic if necessary | safety_severity
+T2,2.0,ef_6_sn2_v2,safety_pedestrian,safety_severity,Unprotected Left 2 PED X,Unprotected Left 2 PED X | yield to pedestrian | safety_severity
+T2,2.0,att_8_sn2_v2,stop_scan_error,yes_no_error,Straight Intersection with Stop with Cyclists,Straight Intersection with Stop with Cyclists | scans for traffic and other road users | yes_no_error
+T2,2.0,ef_7_sn2_v2,safety_straight_stop,safety_severity,Straight Intersection with Stop with Cyclists,Straight Intersection with Stop with Cyclists | yield to traffic if necessary | safety_severity
+T2,2.0,ef_8_sn2_v2,safety_cyclist,safety_severity,Straight Intersection with Stop with Cyclists,Straight Intersection with Stop with Cyclists | yield to cyclists | safety_severity
+T2,2.0,att_9_sn2_v2,hump2_error,yes_no_error,Speed Hump 2,Speed Hump 2 | slows to less than or equal to 15mph to go over speed hump | yes_no_error
+T2,2.0,att_10_sn2_v2,four_lane_error,yes_no_error,Four Lane,Four Lane | speeds up to at least 40 mph | yes_no_error
+T2,2.0,att_11_sn2_v2,lane_notice_error,yes_no_error,Lane Closure,Lane Closure | driver notices lane is closed ahead | yes_no_error
+T2,2.0,ef_9_sn2_v2,safety_lane_change,safety_severity,Lane Closure,Lane Closure | driver makes lane change before reaching barrels | safety_severity
+T2,2.0,ef_10_sn2_v2,safety_lane_flow,safety_severity,Lane Closure,Lane Closure | stays in the flow of surrounding traffic | safety_severity
+T2,2.0,att_12_sn2_v2,school_entry_error,yes_no_error,School Zone,School Zone | adjusting speed down to less than or equal to 20 mph at school speed limit sign | yes_no_error
+T2,2.0,wm_2_sn2_v2,school_memory_error,yes_no_error,School Zone,School Zone | remembers previous speed 40 mph at end school zone | yes_no_error
+T2,2.0,att_13_sn2_v2,resume_speed_error,yes_no_error,School Zone,School Zone | resume previous speed at end school zone | yes_no_error
+T2,2.0,wm_3_sn2_v2,kfc_remember_error,yes_no_error,Enter KFC,Enter KFC | remembers to enter kfc | yes_no_error
+T2,2.0,att_14_sn2_v2,kfc_locate_error,no_or_cued_error,Enter KFC,Enter KFC | locates entrance to kfc | no_or_cued_error
+T2,2.0,ef_11_sn2_v2,safety_kfc_entry,safety_severity,Enter KFC,Enter KFC | choose between 3 entrances to enter kfc safest safe unsafe | safety_severity
+T2,2.0,wm_4_sn2_v2,drive_thru_remember_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | remembers to enter drive thru lane | yes_no_error
+T2,2.0,att_15_sn2_v2,drive_thru_locate_error,yes_no_error,Enter and Exit Drivethru,Enter and Exit Drivethru | locates entrance to drive thru lane | yes_no_error
+T2,2.0,ef_12_sn2_v2,safety_kfc_path,safety_severity,Enter and Exit Drivethru,Enter and Exit Drivethru | maneuver to enter drive thru lane | safety_severity
+T2,2.0,att_16_sn2_v2,kfc_exit_scan_error,yes_no_error,Exit KFC,Exit KFC | scans traffic in parking lot avoids any obstacles and proceeds to exit of choice | yes_no_error
+T2,2.0,ef_13_sn2_v2,safety_kfc_exit,safety_severity,Exit KFC,Exit KFC | choose exit and continue on route safest safe unsafe | safety_severity

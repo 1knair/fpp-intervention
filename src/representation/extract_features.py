@@ -6,12 +6,52 @@ import numpy as np
 import pandas as pd
 
 from src.representation.braking_features import find_braking_curves
-from src.representation.drive_features import calc_basic_features, calc_drive_features, calc_joined_drive_features
+from src.representation.drive_features import calc_basic_features, calc_drive_features, calc_joined_drive_features, school_zone_windows
 from src.representation.event_features import calc_event_features, find_hump_candidates, calc_hump_features, calc_kfc_turn_features, calc_event_window_features
 from src.representation.laneclosure_features import calc_aligned_lane_features
 
 ROOT = Path(__file__).resolve().parents[2]
-DEBUG = True
+
+
+def calc_checked_features(part_dfs, scenario_id, anchors_df):
+    """Fragment frames -> checked hump speeds and post-zone speed gain"""
+    feature_dict = {"post_zone_gain5_mph": np.nan}
+    for number in [1, 2]: feature_dict[f"hump{number}_excess15_validated"] = np.nan
+    seen_humps = set()
+    school_found = False
+    for part_df in part_dfs:
+        time_srs = part_df["Sim Time"]
+        dt_srs = time_srs.shift(-1) - time_srs
+        mph_srs = part_df.Velocity / .44704
+        xy_arr = part_df[["X Position", "Y Position"]].to_numpy()
+        peaks_df = None
+        for number in [1, 2]:
+            if number in seen_humps: continue
+            anchor_arr = anchors_df.loc[scenario_id, [f"hump{number}_x_m", f"hump{number}_y_m"]].to_numpy(float)
+            distance_arr = np.linalg.norm(xy_arr - anchor_arr, axis=1)
+            near_srs = part_df["Z Position"].where(distance_arr <= 8)
+            if near_srs.notna().any(): index = int(near_srs.idxmax())
+            else:
+                # older road layout; only use encounter order when both humps are found
+                if peaks_df is None: peaks_df = find_hump_candidates(part_df)
+                if len(peaks_df) != 2: continue
+                index = int(peaks_df.iloc[number - 1].peak_row)
+            if not dt_srs.iloc[max(0, index - 2):index + 2].gt(0).all(): continue
+            speed = float(mph_srs.iloc[index])
+            feature_dict[f"hump{number}_excess15_validated"] = max(0, speed - 15)
+            feature_dict[f"hump{number}_crossing_mph"] = speed
+            seen_humps.add(number)
+        if school_found: continue
+        zones = school_zone_windows(part_df, dt_srs)
+        if len(zones) != 1: continue
+        _, end = zones[0]
+        if end >= len(part_df): continue
+        end_time = time_srs.iloc[end]
+        before = mph_srs.loc[time_srs.between(end_time - 1, end_time)].mean()
+        after = mph_srs.loc[time_srs.between(end_time + 4, end_time + 5)].mean()
+        feature_dict["post_zone_gain5_mph"] = float(after - before)
+        school_found = True
+    return feature_dict
 
 
 # VISIT: cleaned telemetry -> feature dict and event lookup rows
@@ -25,19 +65,6 @@ def calc_visit_features(dr_telem_df, scenario_id, anchors_df):
     else:
         part_dfs.append(dr_telem_df.reset_index(drop=True))
 
-    # reset rows removed; check fragments still add up
-    """
-    part_rows = 0
-    for fragment, part_df in enumerate(part_dfs):
-        dt_srs = part_df["Sim Time"].diff().iloc[1:]
-        bad_time_df = part_df.loc[dt_srs.index[dt_srs.le(0) | dt_srs.gt(.1)]]
-        print("part", fragment, "rows", len(part_df), "time gaps", len(bad_time_df))
-        print(bad_time_df[["Sim Time", "Velocity"]].head())
-        part_rows += len(part_df)
-    expected_rows = len(observed_df) if "source_fragment" in dr_telem_df else len(dr_telem_df)
-    assert part_rows == expected_rows
-    """
-    if DEBUG: print("visit fragments", len(part_dfs), "rows", [len(part_df) for part_df in part_dfs])
 
     curve_dfs = []
     drive_dicts = []
@@ -68,10 +95,11 @@ def calc_visit_features(dr_telem_df, scenario_id, anchors_df):
         feature_dict.update(lane_dict)
         feature_dict.update(calc_kfc_turn_features(part_dfs[0]))
     else:
-        # 1st full school section wins; partial restart cannot erase it
+        # 1st full school section wins; partial restart doesn't replace it
         context_blocks = [
             ["zone_entry_mph", "school_zone_entry_excess_mph"],
             ["pre_zone_max1s_mph", "pre_zone_p90_mph", "pre_zone_above_threshold_s", "pre_zone_shortfall_mph", "pre_school_zone_40mph_shortfall"],
+            ["fourlane_max1s_mph", "fourlane_p90_mph", "fourlane_above_threshold_s", "fourlane_shortfall_mph", "fourlane_shortfall40_mph"],
             ["post_zone_max1s_mph", "post_zone_p90_mph", "post_zone_above_threshold_s", "post_zone_shortfall_mph", "school_zone_resume_35mph_shortfall"],
         ]
         for block_cols in context_blocks:
@@ -84,7 +112,7 @@ def calc_visit_features(dr_telem_df, scenario_id, anchors_df):
                 for col in block_cols: feature_dict[col] = section_dict.get(col, np.nan)
                 break
 
-        # HUMP: keep hump identity by loc EVEN IF restart only sees 1
+        # HUMP: use location to tell humps apart when restart only includes 1
         anchor_srs = anchors_df.loc[scenario_id]
         hump_xy_arr = np.array([ [anchor_srs.hump1_x_m, anchor_srs.hump1_y_m], [anchor_srs.hump2_x_m, anchor_srs.hump2_y_m], ])
         seen_humps = set()
@@ -109,14 +137,14 @@ def calc_visit_features(dr_telem_df, scenario_id, anchors_df):
             feature_dict.update(lane_dict)
             break
 
-        # KFC: full entry is in the restart for  joined visits
+        # KFC: use the 1st fragment with a full entry turn
         for part_df in part_dfs:
             kfc_dict = calc_kfc_turn_features(part_df)
             if pd.notna(kfc_dict["turn_peak_accel_mps2"]):
                 feature_dict.update(kfc_dict)
                 break
 
-    # EVENTS: 1st full obs per named event NOT one per fragment
+    # EVENTS: use the 1st FULL window per event across all fragments
     event_rows = []
     seen_regions = set()
     for fragment, part_df in enumerate(part_dfs):
@@ -132,50 +160,65 @@ def calc_visit_features(dr_telem_df, scenario_id, anchors_df):
             if col.split("__")[0] in use_regions: feature_dict[col] = value
         seen_regions.update(use_regions)
 
+    feature_dict.update(calc_checked_features(part_dfs, scenario_id, anchors_df))
     feature_dict["hump1_excess15_mph"] = np.maximum(0, feature_dict.get("hump1_crossing_mph", np.nan) - 15)
     feature_dict["pre_zone_shortfall40_mph"] = np.maximum(0, 40 - feature_dict.get("pre_zone_max1s_mph", np.nan))
     feature_dict["post_zone_shortfall35_mph"] = np.maximum(0, 35 - feature_dict.get("post_zone_max1s_mph", np.nan))
-    if DEBUG: print("visit features", len(feature_dict), "event rows", len(event_rows))
     return feature_dict, event_rows
 
 
 # BUILD: approved drive sources + matched labels -> model_data.csv
 
-def extract_features():
-    """Approved drive DFs + labels -> model DF/CSV; keep splits, rebuild features only"""
-    settings_df = pd.read_csv(ROOT / "config/settings.csv", dtype=str, keep_default_na=False)
+def extract_features(root=ROOT, config_dir=None, data_dir=None, features_path=None):
+    """Saved features or cleaned drives + labels -> model DF/CSV"""
+    if config_dir is None: config_dir = root / "config"
+    settings_df = pd.read_csv(config_dir / "settings.csv", dtype=str, keep_default_na=False)
     settings_dict = settings_df.set_index("setting")["value"].to_dict()
-    model_path = ROOT / settings_dict["model_data"]
-    info_path = ROOT / settings_dict["model_data_info"]
+    if data_dir is None: data_dir = root / settings_dict.get("data_dir", "outputs/data")
+    model_path = data_dir / "model_inputs/model_data.csv"
+    info_path = data_dir / "model_inputs/model_data_sources.json"
     input_dir = model_path.parent
 
     # LOAD: approved labels define the visit order and participant assignments
     labels_df = pd.read_csv(input_dir / "model_labels.csv")
-    sources_df = pd.read_csv(ROOT / "outputs/data/joined_visits/visit_sources.csv")
     drive_map_df = pd.read_csv(input_dir / "drive_mapping.csv")
-    anchors_df = pd.read_csv(input_dir / "event_anchors.csv").set_index("scenario_id")
-    feature_sets_df = pd.read_csv(ROOT / "config/feature_sets.csv", dtype=str, keep_default_na=False)
-    scores_df = pd.read_csv(ROOT / "config/scores.csv")
+    anchors_df = pd.read_csv(config_dir / "event_anchors.csv").set_index("scenario_id")
+    feature_sets_df = pd.read_csv(config_dir / "feature_sets.csv", dtype=str, keep_default_na=False)
+    scores_df = pd.read_csv(config_dir / "scores.csv")
     score_cols = scores_df["score"].tolist()
     meta_cols = ["recording_id", "participant_id", "visit", "split", "fold"]
     all_rating_cols = []
     for col in labels_df.columns:
         if col not in meta_cols and col not in score_cols: all_rating_cols.append(col)
 
-    #no folder glob here, groundsim & retired drives never hit our roster
+    feature_cols = []
+    for cell in feature_sets_df.features:
+        for col in cell.splitlines():
+            if col not in feature_cols: feature_cols.append(col)
+    if features_path is not None:
+        features_df = pd.read_csv(features_path, float_precision="round_trip")
+        features_df = features_df[["recording_id"] + feature_cols]
+        model_df = labels_df.merge(features_df, on="recording_id", validate="one_to_one")
+        model_df = model_df[meta_cols + feature_cols + all_rating_cols + score_cols]
+        model_df.to_csv(model_path, index=False, float_format="%.17g")
+        info_dict = json.loads(info_path.read_text()) if info_path.is_file() else {}
+        info_dict.update({"rows": len(model_df), "features": feature_cols, "ratings": all_rating_cols,
+                     "source_features": str(Path(features_path).resolve()),
+                     "sha256": hashlib.sha256(model_path.read_bytes()).hexdigest()})
+        info_path.write_text(json.dumps(info_dict, indent=2))
+        print("saved inputs from supplied features", model_path, model_df.shape, flush=True)
+        return model_df
+
+    # SOURCES: only load the approved source list when extracting features
+    sources_df = pd.read_csv(data_dir / "joined_visits/visit_sources.csv")
     visit_index_df = labels_df[meta_cols].merge(sources_df[["recording_id", "output_path"]], on="recording_id", how="left", validate="one_to_one",)
     visit_index_df = visit_index_df.merge(
         drive_map_df.loc[drive_map_df.label_status.eq("matched"), ["recording_id", "scenario_id"]],
         on="recording_id", how="left", validate="one_to_one",
     )
     assert visit_index_df.output_path.notna().all(), "MISSING: cleaned file for approved visit"
-    feature_cols = []
-    for feature_row in feature_sets_df.itertuples(index=False):
-        for col in feature_row.features.splitlines():
-            if col not in feature_cols: feature_cols.append(col)
     feature_cols = sorted(feature_cols)
     print("building inputs", len(visit_index_df), "visits", len(feature_cols), "features", flush=True)
-    # print("test source rows", visit_index_df[["recording_id", "output_path"]].head())
 
     # EXTRACT: each selected visit -> feature dict
     feature_rows = []
@@ -185,19 +228,10 @@ def extract_features():
     for number, dr_row in enumerate(visit_index_df.itertuples(index=False), 1):
         print(f"features {number}/{len(visit_index_df)} {dr_row.recording_id}", flush=True)
 
-        source_path = ROOT / dr_row.output_path
+        source_path = root / dr_row.output_path
         dr_telem_df = pd.read_csv(source_path, low_memory=False)
-        # print("test loaded telem", dr_telem_df.shape, source_path.name)
 
         feature_dict, visit_events = calc_visit_features(dr_telem_df, int(dr_row.scenario_id), anchors_df)
-        # check one visits detected events
-        """
-        if dr_row.participant_id == 39:
-            visit_events_df = pd.DataFrame(visit_events)
-            print(dr_row.recording_id, visit_events_df)
-            #id str or int? add visit filter too
-            # TODO NEED TO show fragment before comparing restart times
-        """
         known_feature_cols.update(feature_dict)
         row_dict = {"recording_id": dr_row.recording_id}
         for col in feature_cols: row_dict[col] = feature_dict.get(col, np.nan)
@@ -208,28 +242,17 @@ def extract_features():
             event_rows.append(event_dict)
         source_dicts.append({"recording_id": dr_row.recording_id, "path": str(source_path), "sha256": hashlib.sha256(source_path.read_bytes()).hexdigest()})
 
-    # source check while changing rules
-    """
-    try:
-        print("last source", source_path, dr_telem_df.shape)
-        print("missing here", [col for col in feature_cols if pd.isna(feature_dict.get(col))])
-    except KeyError as err:
-        print("test column name off", err)
-        raise
-    """
     unknown_cols = set(feature_cols) - known_feature_cols
     assert not unknown_cols, f"MISSING: no extractor for features {unknown_cols}"
     features_df = pd.DataFrame(feature_rows)
 
 
     print("extracted", features_df.shape, "joining ratings next", flush=True)
-    # print("test feature gaps", features_df.isna().sum().sort_values().tail())
 
     # JOIN: feat vals + the same approved labels -> analysis input
     model_df = labels_df.merge(features_df, on="recording_id", validate="one_to_one")
     model_df = model_df[meta_cols + feature_cols + all_rating_cols + score_cols]
-    # print("test joined ids", model_df[["recording_id", "participant_id", "split"]].head())
-    model_df.to_csv(model_path, index=False)
+    model_df.to_csv(model_path, index=False, float_format="%.17g")
     pd.DataFrame(event_rows).to_csv(input_dir / "feature_windows.csv", index=False)
     info_dict = {
         "rows": len(model_df),
@@ -239,11 +262,11 @@ def extract_features():
         "ratings": all_rating_cols,
         "sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
         "feature_builder": "src/representation/extract_features.py",
-        "labels_file": str((input_dir / "model_labels.csv").relative_to(ROOT)),
-        "source_manifest": "outputs/data/joined_visits/visit_sources.csv",
-        "event_anchors": str((input_dir / "event_anchors.csv").relative_to(ROOT)),
+        "labels_file": str(input_dir / "model_labels.csv"),
+        "source_manifest": str(data_dir / "joined_visits/visit_sources.csv"),
+        "event_anchors": str(config_dir / "event_anchors.csv"),
         "source_files": source_dicts,
-        "note": "Features rebuilt from approved cleaned sources with matched labels and existing splits",
+        "note": "Features extracted from approved sources; labels and split/fold columns come from preparation",
     }
     info_path.write_text(json.dumps(info_dict, indent=2))
 

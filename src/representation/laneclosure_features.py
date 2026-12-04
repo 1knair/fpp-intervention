@@ -1,17 +1,12 @@
-"""Timing and flow measurements from an already located lane-closure window.
-
-Landmarks are inputs, not inferred from clinician grades. Corridor thresholds are
-centering proxies, not vehicle-body clearance or accepted-gap measurements.
+"""Located lane closure -> timing/flow features
+Lane centering doesn't measure clearance from cones or safe traffic gaps
 """
 import numpy as np
 from src.representation.segmentation import intervals
 from src.representation.event_features import lane_closure_windows
 
 
-DEBUG = True
-
-
-# native clock + requested interval -> sample durations, rejecting unknown gaps
+# WEIGHTS: times + window bounds -> sample durations; skip clock gaps
 def window_weights(times, start_s, end_s):
     """Times + bounds -> sample durations; clip edge samples, reject gaps"""
     times = np.asarray(times, dtype=float)
@@ -24,7 +19,7 @@ def window_weights(times, start_s, end_s):
     return np.r_[weights, 0.]
 
 
-# telem + sign/barrel/end/completion times + target lane -> timing/flow features
+# FLOW: telem + sign/barrel/end times + target lane -> timing/flow features
 def calc_lane_closure_features(dr_telem, sign_s, barrel_s, end_s, target_lane,
                                completion_s=None, centering_m=.9, return_hold_s=1):
     """Telem + sign/barrel/end times -> timing/flow dict; positive lead = merged before barrel"""
@@ -44,7 +39,7 @@ def calc_lane_closure_features(dr_telem, sign_s, barrel_s, end_s, target_lane,
     used = flow_w > 0
     if not np.isfinite(np.column_stack([v, lane, offset])[used]).all(): raise ValueError('missing flow measurements')
 
-    # BASELINE: crossing of 50m before the warning sign, within the prior 20s
+    # BASELINE: speed 50m before the sign; crossing must be within the prior 20s
     before = (t[:-1] >= sign_s-20) & (t[1:] <= sign_s)
     crossings = np.flatnonzero(before & (progress[:-1] <= -50) & (progress[1:] > -50))
     baseline_s = np.nan
@@ -87,7 +82,6 @@ def calc_lane_closure_features(dr_telem, sign_s, barrel_s, end_s, target_lane,
         contact = dr_telem['Collision'].to_numpy(float)
         result['contact_in_window'] = int(np.any(contact[used] == 1)) if np.isfinite(contact[used]).all() else np.nan
     return result
-
 
 
 LANE_COLS = ["Sim Time", "Signs", "Events", "Velocity", "Lane Number", "Lane Offset", "X Position", "Y Position"]
@@ -153,15 +147,5 @@ def calc_aligned_lane_features(telem_df, scenario_id, anchors_df):
     completion_s = np.nan
     if not completion_dict["left_censored"]: completion_s = completion_dict["completion_s"]
     feature_dict = calc_lane_closure_features(telem_df, context_dict["sign_time"], barrel_s, float(telem_df["Sim Time"].iloc[context_dict["b"]]), target_lane, completion_s)
-    if DEBUG:
-        print("lane", scenario_id, "sign/barrel s", context_dict["sign_time"], barrel_s)
-        print("completion", completion_dict)
-        print("lane values", feature_dict)
 
-    # check speed avg uses time weights, not number of rows
-    """
-    print("target lane", target_lane, "completion s", completion_s)
-    print("anchor distance / observed", anchor_srs.event_distance, context_dict["event_distance"])
-    # TODO NEED TO plot lane offset with barrel time if completion looks late
-    """
     return feature_dict, "aligned"

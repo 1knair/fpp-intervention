@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from shutil import copy2
 import pandas as pd
 
-from src.representation.extract_features import extract_features
+from src.prepare_data import prepare_data
 from src.modeling.anova import run_anova
 from src.modeling.regression import run_regression
 
@@ -31,14 +31,13 @@ def load_experiments(csv_path):
 
     experiments_dict = {}
 
-    # PARSE: one joined row -> one experiment dict
+    # PARSE: 1 joined row -> 1 experiment dict
     for exp_row in experiments_df.itertuples(index=False):
         # PARSE: feature-set cell -> list of feature col names
-        # todo data val: unknown col names, spaces
         feature_cols = []
         for col in exp_row.features.splitlines(): feature_cols.append(col)
 
-        # PARSE: rating(target)-set cell -> list of rating col names
+        # PARSE: target-set cell -> list of rating col names
         rating_cols = []
         for col in exp_row.ratings.splitlines(): rating_cols.append(col)
 
@@ -65,46 +64,31 @@ def load_experiments(csv_path):
         experiments_dict[exp_row.experiment] = exp_dict
 
     # OUTPUT: experiment name -> settings dict
-    """
-    {
-        "general_safety_ridge": {
-            "feature_set": "general_driving",
-            "target_set": "safety13",
-            "features": ["velocity_sd", "lane_offset_abs_mean", ...],
-            "ratings": ["safety_roundabout", "safety_collision1", ...],
-            "score_name": "Safety-grade sum (13 ratings)",
-            "model": "ridge",
-            "alpha": 10.0,
-            "enabled": True,
-            ...
-        },
-        "speed_raw_linear": {...},
-    }
-    """
     return experiments_dict
 
 
-# RUN: cleaned drives -> inputs, or prepared inputs -> analysis results
+# RUN: prepare data/features, run reg or compare visits
 
 if __name__ == "__main__":
-    # CMD: build inputs or run one analysis
-    parser = argparse.ArgumentParser(description="Build driving features or run the analysis")
-    parser.add_argument("command", nargs="?", choices=["inputs", "regression", "anova"])
+    # COMMAND: require prepare, regression or anova
+    parser = argparse.ArgumentParser(description="Prepare raw drives and features, run regression, or run ANOVA")
+    parser.add_argument("command", choices=["prepare", "regression", "anova"])
     args = parser.parse_args()
-    # print("test command", args.command)
 
     # LOAD: CSV settings -> settings_dict
     config_dir = ROOT / "config"
     settings_df = pd.read_csv(config_dir / "settings.csv", dtype=str, keep_default_na=False)
     settings_srs = settings_df.set_index("setting")["value"]
     settings_dict = settings_srs.to_dict()
+    data_dir = ROOT / settings_dict["data_dir"]
+    settings_dict["model_data"] = str(data_dir / "model_inputs/model_data.csv")
+    settings_dict["model_data_info"] = str(data_dir / "model_inputs/model_data_sources.json")
     results_dir = ROOT / settings_dict["results_dir"]
 
-    # SELECT: cmd wins, else use  mode in settings
     command = args.command
-    if command is None: command = settings_dict["mode"]
 
-    if command == "inputs": extract_features()
+    if command == "prepare":
+        prepare_data(ROOT, config_dir, settings_dict)
     elif command == "anova":
         run_dir = run_anova(
             assessment_file=ROOT / settings_dict["assessment_file"],
@@ -112,6 +96,7 @@ if __name__ == "__main__":
             seed=int(settings_dict["anova_seed"]),
             results_dir=results_dir,
             model_data_file=ROOT / settings_dict["model_data"],
+            input_dir=data_dir / "model_inputs",
         )
 
     elif command == "regression":
@@ -132,9 +117,9 @@ if __name__ == "__main__":
             data_info_path=ROOT / settings_dict["model_data_info"],
         )
     else:
-        raise ValueError('pick inputs, regression or anova')
+        raise ValueError('pick prepare, regression or anova')
 
-    if command != "inputs":
+    if command != "prepare":
         # SAVE: keep the settings used for this run
         saved_config_dir = run_dir / "config"
         saved_config_dir.mkdir(exist_ok=True)

@@ -17,11 +17,10 @@ ROOT = Path(__file__).resolve().parents[2]
 # COMPARE VISITS: ratings_df -> statistics dict + visits_df
 
 def compare_visits(ratings_df, column, permutations, seed):
-    # ARRANGE: one row per person, one column per visit
+    # ARRANGE: 1 row per person, 1 column per visit
     """Ratings DF + col -> stats dict/visits DF; same people with T1 T2 T3 values"""
     visits_df = ratings_df.pivot(index="participant_id", columns="visit", values=column)
     visits_df = visits_df[["T1", "T2", "T3"]].dropna()  # same people across all three visits
-    # print("test visits", column, visits_df.shape)
     ratings_arr = visits_df.to_numpy()
 
     ratings_long_df = visits_df.reset_index().melt(id_vars="participant_id", var_name="visit", value_name="score")
@@ -103,11 +102,12 @@ def get_rating_name(field_row):
 
 # LOAD RATINGS: drive mapping + assessment -> scores_df + label_audit_df
 
-def load_scores(assessment_file):
+def load_scores(assessment_file, input_dir=None):
     """Assessment CSV -> ratings/scores DF + field mdata; keep existing/custom scores separate"""
-    dr_map_df = pd.read_csv(ROOT / "outputs/data/model_inputs/drive_mapping.csv")
+    if input_dir is None: input_dir = ROOT / "outputs/data/model_inputs"
+    dr_map_df = pd.read_csv(input_dir / "drive_mapping.csv")
     dr_map_df = dr_map_df.loc[dr_map_df.label_status.eq("matched")]
-    field_map_df = pd.read_csv(ROOT / "outputs/data/model_inputs/question_labels.csv")
+    field_map_df = pd.read_csv(input_dir / "question_labels.csv")
     field_map_df = field_map_df.drop_duplicates(["visit", "scenario_id", "field"])
     cl_df = pd.read_csv(assessment_file).set_index(["record_id", "redcap_event_name"], verify_integrity=True)
 
@@ -137,11 +137,11 @@ def load_scores(assessment_file):
                 assert raw_rating in [0, 1, 2]
                 rating = raw_rating
             elif field_row.kind == "no_or_cued_error":
-                # no or needed a cue -> one error
+                # no/cued answer - 1 error
                 assert raw_rating in [0, 1, 2]
                 rating = float(raw_rating in [0, 2])
             else:
-                # yes -> no error
+                # yes - no error
                 assert raw_rating in [0, 1]
                 rating = 1 - raw_rating
             score_dict[rating_name] = rating
@@ -187,8 +187,8 @@ def load_scores(assessment_file):
 
 # RUN ANOVA: scores_df -> visit means and p-values
 
-def run_anova(assessment_file, permutations, seed, results_dir, model_data_file):
-    scores_df, label_audit_df = load_scores(assessment_file)
+def run_anova(assessment_file, permutations, seed, results_dir, model_data_file, input_dir=None):
+    scores_df, label_audit_df = load_scores(assessment_file, input_dir)
     meta_cols = ["recording_id", "participant_id", "visit", "scenario_id"]
     target_cols = []
     for col in scores_df.columns:
@@ -205,14 +205,14 @@ def run_anova(assessment_file, permutations, seed, results_dir, model_data_file)
     complete_telem_df = complete_df.loc[complete_df.participant_id.isin(complete_telem_ids)]
     cohorts_dict = {
         "all_complete_clinician": complete_df,
-        "same27_with_telemetry": complete_telem_df,
+        "complete_with_telemetry": complete_telem_df,
     }
 
     # TEST: ratings/scores across visits
     for cohort, cohort_df in cohorts_dict.items():
         for target in target_cols:
             visits_df = cohort_df.pivot(index="participant_id", columns="visit", values=target)
-            visits_df = visits_df[["T1", "T2", "T3"]].dropna()
+            visits_df = visits_df.reindex(columns=["T1", "T2", "T3"]).dropna()
             status = "tested"
             if len(visits_df) < 6: status = "too_few_complete_participants"
             elif np.all(visits_df.nunique(axis=1).eq(1)): status = "no_within_participant_change"
@@ -226,7 +226,6 @@ def run_anova(assessment_file, permutations, seed, results_dir, model_data_file)
                 "status": status,
             }
 
-            # print("test status", cohort, target, status)
             # SKIP: no within-person change or too few full participants
             if status != "tested":
                 if len(visits_df) >= 6: p_value = 1.0  # no change across visits
@@ -238,10 +237,9 @@ def run_anova(assessment_file, permutations, seed, results_dir, model_data_file)
                 continue
 
             # COMPARE: full visit rows -> ANOVA and rank-check results
-            ratings_long_df = visits_df.reset_index().melt(id_vars="participant_id", var_name="visit", value_name="score",)
             test_dict, _ = compare_visits(
-                ratings_df=ratings_long_df,
-                column="score",
+                ratings_df=cohort_df,
+                column=target,
                 permutations=permutations,
                 seed=seed,
             )
@@ -264,13 +262,13 @@ def run_anova(assessment_file, permutations, seed, results_dir, model_data_file)
 
     # SAVE: visit means / stats / field lookup
     run_dir = results_dir / ("all_clinician_visit_changes__" + datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d_%H-%M-%S_%f"))
-    run_dir.mkdir()
+    run_dir.mkdir(parents=True)
     results_df.to_csv(run_dir / "metrics.csv", index=False)
     scores_df.to_csv(run_dir / "clinician_scores.csv", index=False)
     label_audit_df.to_csv(run_dir / "question_fields.csv", index=False)
     settings_dict = {
         "primary_cohort": "all approved matched clinician records with all three visits; raw telemetry not required",
-        "sensitivity_cohort": "same27 complete participants used in prior speed comparison",
+        "sensitivity_cohort": "approved participants with telemetry at all three visits",
         "outcomes": target_cols,
         "tests": f"Repeated-measures ANOVA with Greenhouse-Geisser correction; rank permutation check, {permutations} permutations seed{seed}",
         "multiplicity": "FDR BH and Holm across all screened outcomes, separately per cohort and test method; constants included with p=1",

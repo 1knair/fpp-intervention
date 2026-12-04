@@ -1,9 +1,11 @@
-"setting","value","notes"
-"mode","regression","regression or anova"
-"run_name","behavior_features_vs_clinician_scores","Name for each regression output folder"
-"results_dir","outputs/runs","Relative to project folder"
-"model_data","outputs/data/model_inputs/model_data.csv","Prepared feature and rating rows"
-"model_data_info","outputs/data/model_inputs/model_data_sources.json","Lists available ratings and data sources"
-"anova_permutations","19999","Rank-based check"
-"anova_seed","42","Reproducible rank-based check"
-"assessment_file","data/clinical_assessment.csv","Recorded assessment ratings and scores"
+setting,value,notes
+run_name,behavior_features_vs_clinician_scores,Name for each regression output folder
+results_dir,outputs/runs,Relative to project folder
+anova_permutations,19999,Rank-based check
+anova_seed,11,Reproducible rank-based check
+assessment_file,data/clinical_assessment.csv,Recorded assessment ratings and scores
+raw_dir,data/raw,Original simulator .plt files
+id_map,data/mappings/redcap_mapping.csv,Approved participant and record ID pairs
+data_dir,outputs/data,"Generated cleaned drives, labels and model inputs"
+test_size,.2,Test fraction by person; .2 means 20%
+split_seed,11,Participant split seed; NN seed is separate in experiments.csv

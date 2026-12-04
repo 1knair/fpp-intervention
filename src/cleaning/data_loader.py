@@ -16,18 +16,15 @@ import pandas as pd
 
 
 # These names let the project find a local dataset without storing a
-# computer-specific path in the source code.
+# computer-specific path in the source code
 DATA_ROOT_ENV_VAR = "FPP_DATA_ROOT"
 PROJECT_FOLDER_NAMES = (
     "Fermented Papaya and Driving Study (Yuki 2024) - FPP Participant Data",
     "FPP Participant Data",
 )
-# Session folders begin with a visit label such as T1 and may include a date.
-SESSION_PATTERN = re.compile(
-    r"^(T[123])(?:_(\d{8}))?(?:_.*)?$",
-    re.IGNORECASE,
-)
-# Drive numbers are read from file names such as FPP_Sub_002_Drive_1.plt.
+# Session folders begin with a visit label such as T1 and may include a date
+SESSION_PATTERN = re.compile(r"^(T[123])(?:_(\d{8}))?(?:_.*)?$", re.IGNORECASE)
+# Drive numbers are read from file names such as FPP_Sub_002_Drive_1.plt
 DRIVE_PATTERN = re.compile(r"(?:^|_)Drive_(\d+)(?:_|\.|$)", re.IGNORECASE)
 
 
@@ -37,7 +34,7 @@ class TelemetryFileError(ValueError):
 
 @dataclass(frozen=True)
 class DriveFile:
-    """Path-derived identifiers for one simulator telemetry file."""
+    """Path-derived identifiers for 1 simulator telemetry file."""
 
     path: Path
     participant_id: str | None
@@ -48,13 +45,12 @@ class DriveFile:
 
 def _candidate_data_roots() -> list[Path]:
     """Build conservative OneDrive fallback paths without a username."""
-    # Windows may provide one or more of these variables depending on the
-    # installed OneDrive account type.
+    # Windows may provide 1 or more of these variables depending on the
+    # installed OneDrive account type
     one_drive_roots: list[Path] = []
     for variable in ("OneDriveCommercial", "OneDrive", "OneDriveConsumer"):
         value = os.getenv(variable)
-        if value:
-            one_drive_roots.append(Path(value).expanduser())
+        if value: one_drive_roots.append(Path(value).expanduser())
 
     home = Path.home()
     one_drive_roots.extend(
@@ -68,8 +64,7 @@ def _candidate_data_roots() -> list[Path]:
     for one_drive_root in one_drive_roots:
         for folder_name in PROJECT_FOLDER_NAMES:
             candidate = one_drive_root / folder_name
-            if candidate not in candidates:
-                candidates.append(candidate)
+            if candidate not in candidates: candidates.append(candidate)
     return candidates
 
 
@@ -82,26 +77,21 @@ def get_data_root(data_root: str | Path | None = None) -> Path:
     configured_root = data_root or os.getenv(DATA_ROOT_ENV_VAR)
     if configured_root:
         root = Path(configured_root).expanduser()
-        if not root.is_dir():
-            raise FileNotFoundError(f"Dataset root does not exist: {root}")
+        if not root.is_dir(): raise FileNotFoundError(f"MISSING: data folder {root}")
         return root.resolve()
 
     candidates = _candidate_data_roots()
     for candidate in candidates:
-        if candidate.is_dir():
-            return candidate.resolve()
+        if candidate.is_dir(): return candidate.resolve()
 
     checked = "\n  - ".join(str(path) for path in candidates)
-    raise FileNotFoundError(
-        f"Could not locate the FPP dataset. Set {DATA_ROOT_ENV_VAR} to its "
-        f"root folder. OneDrive locations checked:\n  - {checked}"
-    )
+    raise FileNotFoundError(f"MISSING: data folder, set {DATA_ROOT_ENV_VAR} to its root folder; checked these OneDrive paths:\n  - {checked}")
 
 
 def get_participants(data_root: str | Path) -> list[Path]:
     """Return all available numeric participant directories."""
     root = Path(data_root)
-    # Converting the name to an integer gives a natural order: 2 comes before 10.
+    # Converting the name to an integer gives a natural order: 2 comes before 10
     return sorted(
         (
             folder
@@ -145,7 +135,7 @@ def get_plt_files(
     """Discover drive files while excluding GroundSim data."""
     session_path = Path(session_folder)
     # rglob searches the session and any subfolders because exports are not
-    # always stored at exactly the same directory depth.
+    # always stored at exactly the same directory depth
     files = [
         path
         for path in session_path.rglob("*")
@@ -168,7 +158,7 @@ def extract_drive_metadata(file_path: str | Path) -> DriveFile:
     path = Path(file_path)
     session_folder: Path | None = None
     session_match: re.Match[str] | None = None
-    # Walk upward from the file until a T1/T2/T3 session folder is found.
+    # Walk upward from the file until a T1/T2/T3 session folder is found
     for parent in path.parents:
         match = SESSION_PATTERN.match(parent.name)
         if match:
@@ -177,8 +167,7 @@ def extract_drive_metadata(file_path: str | Path) -> DriveFile:
             break
 
     participant_id: str | None = None
-    if session_folder is not None and session_folder.parent.name.isdigit():
-        participant_id = session_folder.parent.name
+    if session_folder is not None and session_folder.parent.name.isdigit(): participant_id = session_folder.parent.name
 
     session_date: str | None = None
     visit: str | None = None
@@ -206,7 +195,7 @@ def discover_drive_files(
 ) -> list[DriveFile]:
     """Discover non-practice drive files and their path metadata."""
     # Participant IDs are compared as integers so "2" and "002" both select
-    # the same numeric participant folder.
+    # the same numeric participant folder
     selected_ids = (
         {int(participant_id) for participant_id in participant_ids}
         if participant_ids is not None
@@ -214,14 +203,12 @@ def discover_drive_files(
     )
     records: list[DriveFile] = []
     for participant in get_participants(data_root):
-        if selected_ids is not None and int(participant.name) not in selected_ids:
-            continue
+        if selected_ids is not None and int(participant.name) not in selected_ids: continue
         for session in get_sessions(participant):
             for path in get_plt_files(session):
                 record = extract_drive_metadata(path)
-                # Drive 0 is practice data and is not part of this first version.
-                if record.drive == 0:
-                    continue
+                # Drive 0 is practice data and is not part of this 1st version
+                if record.drive == 0: continue
                 records.append(record)
     return records
 
@@ -229,20 +216,15 @@ def discover_drive_files(
 def load_headers(data_root: str | Path) -> list[str]:
     """Load and validate telemetry column names from ``headers.csv``."""
     headers_file = Path(data_root) / "headers.csv"
-    if not headers_file.is_file():
-        raise FileNotFoundError(f"Could not find headers.csv at: {headers_file}")
+    if not headers_file.is_file(): raise FileNotFoundError(f"MISSING: headers.csv at {headers_file}")
 
     headers = [
         str(column).lstrip("\ufeff").strip()
         for column in pd.read_csv(headers_file, nrows=0).columns
     ]
-    if not headers or any(not column for column in headers):
-        raise ValueError(
-            f"headers.csv contains empty or missing column names: {headers_file}"
-        )
+    if not headers or any(not column for column in headers): raise ValueError(f"blank col names in headers.csv: {headers_file}")
     duplicates = sorted({column for column in headers if headers.count(column) > 1})
-    if duplicates:
-        raise ValueError(f"headers.csv contains duplicate columns: {duplicates}")
+    if duplicates: raise ValueError(f"repeated col names in headers.csv: {duplicates}")
     return headers
 
 
@@ -270,25 +252,21 @@ def load_header_mapping(data_root: str | Path) -> pd.DataFrame:
 
 
 def _first_data_field_count(file_path: Path) -> int:
-    """Count values in the first non-empty row of a telemetry file."""
+    """Count values in the 1st non-empty row of a telemetry file."""
     with file_path.open("r", encoding="utf-8-sig", errors="replace") as stream:
         for line in stream:
             stripped = line.strip()
-            if stripped:
-                return len(stripped.split())
-    raise TelemetryFileError(f"Telemetry file is empty: {file_path}")
+            if stripped: return len(stripped.split())
+    raise TelemetryFileError(f"empty telem file: {file_path}")
 
 
 def validate_header_count(file_path: str | Path, column_names: Sequence[str]) -> None:
-    """Check the first data row against the number of supplied headers."""
+    """Check the 1st data row against the number of supplied headers."""
     path = Path(file_path)
     actual_count = _first_data_field_count(path)
     expected_count = len(column_names)
     if actual_count != expected_count:
-        raise TelemetryFileError(
-            f"Header count mismatch for {path}: headers.csv has {expected_count} "
-            f"columns but the first data row has {actual_count} fields"
-        )
+        raise TelemetryFileError(f"COL COUNT: mismatch for {path}: headers.csv has {expected_count} " f"columns but 1st data row has {actual_count} fields")
 
 
 def iter_plt_chunks(
@@ -297,13 +275,12 @@ def iter_plt_chunks(
     *,
     chunksize: int = 100_000,
 ) -> Iterator[pd.DataFrame]:
-    """Yield bounded chunks from one telemetry file after header validation."""
-    if chunksize <= 0:
-        raise ValueError("chunksize must be greater than zero")
+    """Yield bounded chunks from 1 telemetry file after header validation."""
+    if chunksize <= 0: raise ValueError("chunksize needs to be > 0")
     path = Path(file_path)
     validate_header_count(path, column_names)
-    # PLT exports are whitespace-separated and have no header row of their own.
-    # Returning an iterator keeps large participant files out of memory at once.
+    # PLT exports are whitespace-separated and have no header row of their own
+    # Returning an iterator keeps large participant files out of memory at once
     yield from pd.read_csv(
         path,
         sep=r"\s+",

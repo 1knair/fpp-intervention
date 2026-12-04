@@ -15,13 +15,12 @@ CURVE_COLS = [
     "start_speed_mps", "speed_loss_mps", "peak_force_n", "rise_time_s",
     "jerk_rms_mps3", "peak_decel_mps2", "end_reason",
 ]
-DEBUG = True
 
 PRESS_N, RELEASE_N = 5, 2
 MIN_BRAKE_S, MERGE_RELEASE_S, MAX_INTERVAL_S = 0.5, 0.2, 0.1
 
 
-# raw telem -> smoothed pedal force, acc and jerk
+# SIGNALS: telem -> smoothed force, acc and jerk
 def braking_signals(dr_telem):
     """Drive telem -> force/accel/jerk DF; smooth within clock blocks only"""
     telem = dr_telem[BRAKE_COLS].reset_index(drop=True).replace([np.inf, -np.inf], np.nan)
@@ -31,7 +30,6 @@ def braking_signals(dr_telem):
     blocks = (~steps.gt(0) | steps.gt(MAX_INTERVAL_S) | ~known | ~known.shift(fill_value=False)).cumsum()
     signals = pd.DataFrame(index=telem.index, columns=["force_n", "acc_mps2", "jerk_mps3"], dtype=float)
 
-    if DEBUG: print("brake signals", len(telem), "rows /", blocks.loc[known].nunique(), "clock blocks")
 
     for _, block in telem.loc[known].groupby(blocks.loc[known], sort=False):
         if len(block) < 3: continue
@@ -39,7 +37,6 @@ def braking_signals(dr_telem):
         force = timed["Brake Pedal Force"].rolling("100ms", center=True, min_periods=1).mean().to_numpy()
         acc = timed["Acceleration"].rolling("200ms", center=True, min_periods=3).mean()
         jerk = acc.diff().to_numpy() / block["Sim Time"].diff().to_numpy()
-        # print("acc diffs / dt", acc.diff().head(), block["Sim Time"].diff().head())
 
         signals.loc[block.index, "force_n"] = force
         signals.loc[block.index, "acc_mps2"] = acc.to_numpy()
@@ -47,16 +44,15 @@ def braking_signals(dr_telem):
     return signals
 
 
-# a force ramp + times + level -> interpolated 1st upward crossing time
+# CROSSING: force ramp + times -> 1st time force reaches the level
 def crossing_time(force, times, level):
     index = int(np.flatnonzero(force >= level)[0])
     if index == 0: return float(times[0])
     fraction = (level - force[index - 1]) / (force[index] - force[index - 1])
-    # print("crossing", level, "force", force[index-1:index+1], "fraction", fraction)
     return float(times[index - 1] + fraction * (times[index] - times[index - 1]))
 
 
-# one cleaned drive -> episode table (exact CLEANED row bounds + curve features)
+# BRAKES: cleaned drive -> episode rows and curve features
 def find_braking_curves(dr_telem):
     """Drive telem -> brake episodes DF; merge brief releases, skip gaps/cut off presses"""
     telem = dr_telem[BRAKE_COLS].reset_index(drop=True).replace([np.inf, -np.inf], np.nan)
@@ -65,7 +61,7 @@ def find_braking_curves(dr_telem):
     known = telem.notna().all(axis=1)
     valid = dt.gt(0) & dt.le(MAX_INTERVAL_S) & known & known.shift(-1, fill_value=False)
 
-    # DETECT: low release threshold avoids splitting a press at small force changes
+    # DETECT: lower release threshold keeps small force dips in the same press
     presses = []
     for start, end in intervals(force.gt(RELEASE_N)):
         if presses:
@@ -76,10 +72,8 @@ def find_braking_curves(dr_telem):
                 continue
         presses.append((start, end))
 
-    if DEBUG: print("brake candidates", len(presses), "after merging short releases")
 
-
-    # MEASURE: reject unknown edges/gaps; stop the slowing curve when car stops
+    # MEASURE: skip cut off presses/gaps; end the curve when the car stops
     signals = braking_signals(telem)
 
     rows = []
@@ -106,23 +100,6 @@ def find_braking_curves(dr_telem):
         measured = squared_jerk.notna()
         jerk_rms = np.sqrt((squared_jerk * weights).sum() / weights.loc[measured].sum()) if measured.any() else np.nan
 
-        if DEBUG and len(rows) < 3:
-            print("brake rows", start, end, "time", times.iloc[start], times.iloc[end])
-            print("force amp", amplitude, "rise 10-90% s", rise_time, "jerk rms", jerk_rms)
-
-        # compare weighted jerk by hand on one curve
-        """
-        check_df = pd.DataFrame({"dt": weights, "jerk_sq": squared_jerk})
-        check_df["weighted"] = check_df.dt * check_df.jerk_sq
-        print(check_df.head(12))
-        jerk_sum = check_df.weighted.sum()
-        known_seconds = check_df.loc[measured, "dt"].sum()
-        print("sum jerk^2*dt", jerk_sum, "/ known s", known_seconds)
-        if known_seconds > 0:
-            check_rms = np.sqrt(jerk_sum / known_seconds)
-            assert np.isclose(check_rms, jerk_rms)
-        # print(ramp_times, ramp)  # check 10/90 crossing if rise looks off
-        """
 
         rows.append({
             "start_row": start, "end_row": end + 1,
@@ -135,11 +112,10 @@ def find_braking_curves(dr_telem):
             "peak_decel_mps2": max(0, -curve["acc_mps2"].min()),
             "end_reason": "stopped" if len(stop_rows) else "released",
         })
-    if DEBUG: print("kept brake curves", len(rows), "/", len(presses))
     return pd.DataFrame(rows, columns=CURVE_COLS)
 
 
-# episode table + source telem -> four drive-level inputs and measured exposure
+# SUMMARY: brake episodes + telem -> drive features and moving distance
 def summarize_braking(curves, dr_telem):
     """Brake episodes + drive telem -> feature dict; rates use moving distance"""
     telem = dr_telem[BRAKE_COLS].reset_index(drop=True).replace([np.inf, -np.inf], np.nan)
@@ -148,8 +124,6 @@ def summarize_braking(curves, dr_telem):
                 & telem.notna().all(axis=1))
     distance_km = (telem["Velocity"] * dt).loc[measured].sum() / 1000
 
-    if DEBUG: print("brake rate", len(curves), "curves / km", distance_km)
-    # print(curves[["duration_s", "rise_time_s", "jerk_rms_mps3", "peak_decel_mps2"]].describe())
 
     return {
         "brake_episodes_per_km": len(curves) / distance_km if distance_km else np.nan,

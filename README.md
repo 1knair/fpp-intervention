@@ -1,13 +1,34 @@
-Run this from the project root, with dependencies and the assessment data (private) in 'data/clinical_assessment.csv', and prepared telemetry/labels/mappings in 'outputs/data/':
+# Driving Intervention Analysis
 
-1. Put your paths in config/; then put the features, targets, models you want for your regression test
-2. Extract features:
-   '.venv\Scripts\python.exe run_project.py inputs'
-3. Train models and calculate metrics:
-   '.venv\Scripts\python.exe run_project.py regression'
-4. Compare ratings/scores across visits:
-   '.venv\Scripts\python.exe run_project.py anova'
+Run from the project folder in Command Prompt or PowerShell
 
-Results: 'outputs/runs/<run_name>__<timestamp>/'
+## 1. Set up Python
 
-Cleaning and approved drive/mapping preparation happen before these steps
+```bat
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+## 2. Add your private inputs
+
+- `data/raw/` holds the original simulator `.plt` files
+- `data/clinical_assessment.csv` holds the REDCap assessment export
+- `data/mappings/redcap_mapping.csv` matches participant IDs to assessment record IDs
+
+Set different paths in `config/settings.csv` if needed
+
+## 3. Run pipeline
+
+```bat
+.venv\Scripts\python.exe run_project.py prepare
+.venv\Scripts\python.exe run_project.py regression
+.venv\Scripts\python.exe run_project.py anova
+```
+
+`prepare` → model table; `regression` → enabled experiments; `anova` → assessment comparisons across visits
+
+To change what runs, just edit `config/experiments.csv`. The "Mixed Ridge" and "General Ridge" experiments are enabled by default
+
+Results go in `outputs/runs/`
+
+See the analysis guide in `docs/analysis_guide.md` for settings and output files

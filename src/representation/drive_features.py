@@ -16,8 +16,7 @@ FEATURE_COLS = [
     *BRAKE_FEATURE_COLS,
 ]
 
-# fixed feat defs, not picked using val scores
-DEBUG = True
+# THRESHOLDS: fixed feat defs
 
 MAX_INTERVAL_S = 0.1
 CHECK_TOLERANCE_MPH = 2
@@ -27,7 +26,7 @@ HARD_BRAKE_MPS2 = 0.4 * 9.80665
 HARD_BRAKE_MIN_S = 0.5
 
 
-# flag + forward time intervals -> full event windows (end row excluded)
+# WINDOWS: mask + timesteps -> full event windows; end row excluded
 def complete_windows(flag, dt, min_seconds=0):
     """Mask + timesteps -> full row windows; skip cut off edges/gaps, end row excluded"""
     windows = []
@@ -39,9 +38,9 @@ def complete_windows(flag, dt, min_seconds=0):
     return windows
 
 
-# telem + time intervals -> school zones supported by Jacob's marker pattern
+# SCHOOL: sign, speed limit and event edges -> school-zone windows
 def school_zone_windows(telem, dt):
-    # Jacob's pattern: sign 20 + 40 -> 20 -> 40 + matching event edges (within 3 s) TODO check
+    # sign 20 + limits 40/20/40; event edges within 3s
     # event code changes by scenario: 3 on drives 1/2, 4 on drive 3
     """Telem + timesteps -> school windows; sign/limit/event markers need to agree"""
     times, limits = telem["Sim Time"], telem["Speed Limit"]
@@ -61,7 +60,7 @@ def school_zone_windows(telem, dt):
     return zones
 
 
-# whole-drive telemetry -> context/braking features + exposure/count mdata
+# DRIVE: telem -> speed/braking features and exposure counts
 # FEATURE_COLS go into X, other cols show what we could measure
 def calc_drive_features(dr_telem, brake_curves=None):
     # loader passes curves so we dont detect them twice
@@ -75,15 +74,14 @@ def calc_drive_features(dr_telem, brake_curves=None):
     moving = telem["Velocity"].gt(1)
     excess_mph = speed_mph - limits
 
-    # SPEED-CHECK EVENTS: one marker window counts once, not once per sample
+    # SPEED-CHECK EVENTS: 1 marker window counts once, not once per sample
     checks = [
         (start, end) for start, end in complete_windows(telem["Speed Check"].eq(1), dt)
         if (limits.gt(0) & speed_mph.notna()).iloc[start:end].all()
     ]
     overspeed_checks = sum(excess_mph.iloc[start:end].median() > CHECK_TOLERANCE_MPH for start, end in checks)
 
-    # SCHOOL-ZONE CONTEXT: reuse marker pattern, not every 20mph road
-    # 40mph section before zone stays a guess for Four Lane location
+    # SCHOOL: reuse marker pattern; before-zone stats only use the adjacent 40mph section
     zones = school_zone_windows(telem, dt)
     forty_windows = complete_windows(limits.eq(40), dt)
     entry_excess, before_zone, after_zone = [], [], []
@@ -95,7 +93,7 @@ def calc_drive_features(dr_telem, brake_curves=None):
             if end == zone_start: before_zone.append(max(0, 40 - section_speed.quantile(0.9)))
             if start == zone_end: after_zone.append(max(0, 35 - section_speed.quantile(0.9)))
 
-    # SUSTAINED EPISODES: tell repeated events apart from time / sample counts
+    # EPISODES: count full speeding/braking events; rates use observed moving distance
     speed_exposure = valid_dt & moving & limits.gt(0)
     brake_exposure = valid_dt & moving & telem["Acceleration"].notna()
     speed_km = (telem["Velocity"] * dt).loc[speed_exposure].sum() / 1000
@@ -114,12 +112,7 @@ def calc_drive_features(dr_telem, brake_curves=None):
     marker_codes_text = "|".join(str(code) for code in sorted(marker_codes))
 
 
-    if DEBUG:
-        print("speed checks", len(checks), "overspeed", overspeed_checks, "school windows", len(zones))
-        print("episode counts speed/brake", len(speeding), len(hard_braking), "km", speed_km, brake_km)
-    # print("school entry / before / after", entry_excess, before_zone, after_zone)
-
-    # OUTPUT: window not found -> blank / window found but no event -> 0
+    # OUTPUT: missing window - BLANK; full window with no event - 0
     return {
         **summarize_braking(brake_curves, dr_telem),
         "speed_check_overspeed_count": int(overspeed_checks) if checks else float("nan"),
@@ -140,7 +133,7 @@ def calc_drive_features(dr_telem, brake_curves=None):
     }
 
 
-# cleaned drive folder + output CSV -> feature table, one row per recording
+# BUILD: cleaned drive folder -> feature table; 1 row per recording
 def build_drive_features(cleaned_dir, out_path):
     dr_files = sorted(Path(cleaned_dir).glob("*_cleaned.csv"))
     if not dr_files: raise FileNotFoundError(f"MISSING: cleaned drives in {cleaned_dir}")
@@ -175,8 +168,6 @@ def build_drive_features(cleaned_dir, out_path):
     dr_features.to_csv(out_path, index=False)
     pd.concat(all_curves, ignore_index=True).to_csv(out_path.parent / "braking_episodes.csv", index=False)
     return dr_features
-
-
 
 
 BASIC_TELEM_COLS = ["Sim Time", "Velocity", "Lane Offset", "Acceleration", "Speed Limit"]
@@ -244,8 +235,8 @@ def calc_joined_drive_features(part_dfs, brake_dfs):
     feature_dict['hard_brake_episodes_per_km'] = hard_brake_count / brake_km if brake_km else np.nan
 
 
-    # restart repeats: keep 1st full check with same
-    # position / heading / limit, keep separate brake actions though
+    # CHECKS: count replayed speed checks once by position, heading and limit
+    # brake actions stay separate across attempts
     checkpoints = []
     for source, telem_df in enumerate(part_dfs):
         dt = telem_df['Sim Time'].shift(-1)-telem_df['Sim Time']
@@ -272,16 +263,3 @@ def calc_joined_drive_features(part_dfs, brake_dfs):
             checkpoints.append(checkpoint_dict)
     feature_dict['speed_check_overspeed_count'] = sum(c['error'] for c in checkpoints) if checkpoints else np.nan
     return feature_dict, len(checkpoints)
-
-
-if __name__ == "__main__":
-    import argparse
-    parser = argparse.ArgumentParser(description="Extract interpretable whole-drive features")
-    parser.add_argument("--cleaned-dir", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-
-    result = build_drive_features(args.cleaned_dir, args.output)
-
-
-    print(f"saved features for {len(result)} drives to {args.output}")

@@ -14,7 +14,6 @@ CONTEXT_COLS = [
     'Sim Time', 'Velocity', 'Acceleration', 'Brake Pedal Force', 'Speed Limit',
     'Signs', 'Events', 'Z Position', 'X Position', 'Y Position', 'Lane Number',
 ]
-DEBUG = True
 
 HUMP_PROMINENCE_M = .09
 APPROACH_M = 100
@@ -40,12 +39,10 @@ def find_hump_candidates(dr_telem):
             rows.append({'peak_row': int(part.index[position]), 'time_s': row['Sim Time'],
                 'prominence_m': prominence, 'speed_mph': row['Velocity'] / .44704,
                 'x_m': row['X Position'], 'y_m': row['Y Position'], 'z_m': row['Z Position']})
-    if DEBUG: print("hump candidates", len(rows), "/", len(telem), "rows")
-    # print(pd.DataFrame(rows)[["time_s", "prominence_m", "speed_mph"]] if rows else "no crests")
     return pd.DataFrame(rows, columns=columns)
 
 
-# LANE CLOSURE: Jacob's -6/-7 signs -> candidate windows
+# LANE CLOSURE: -6/-7 signs -> candidate windows
 def lane_closure_windows(telem, dt):
     found = []
     signs = telem['Signs']
@@ -58,7 +55,7 @@ def lane_closure_windows(telem, dt):
     return found
 
 
-# FEATURES: one drive + braking curves -> speed hump and lane features
+# FEATURES: 1 drive + braking curves -> speed hump and lane features
 def calc_event_features(dr_telem, brake_curves):
     """Telem + brake curves -> feature dict/hump rows/lane windows; missing events stay NaN"""
     telem = dr_telem[CONTEXT_COLS].reset_index(drop=True).replace([np.inf, -np.inf], np.nan)
@@ -86,9 +83,6 @@ def calc_event_features(dr_telem, brake_curves):
         maximum = result[prefix + '_max1s_mph']
         result[prefix + '_shortfall_mph'] = max(0, threshold - maximum) if pd.notna(maximum) else np.nan
 
-        if DEBUG: print(prefix, "rows", start, end, "max1s", maximum, "threshold", threshold, "shortfall", result[prefix + '_shortfall_mph'])
-        # print(section.head(), smoothed[:10])  # raw vs 1s avg
-
 
     def motion_section(prefix, start, end):
         if not good.iloc[start:end].all(): return
@@ -106,11 +100,9 @@ def calc_event_features(dr_telem, brake_curves):
         overlapping = brake_curves.loc[brake_curves.start_row.lt(end) & brake_curves.end_row.gt(start)]
         result[prefix + '_brake_count'] = len(overlapping)
 
-        if DEBUG: print(prefix, "moving s", weights.sum(), "jerk rms", result[prefix + '_jerk_rms'], "brakes", len(overlapping))
-
 
     # SCHOOL: sign markers -> speed features before inside and after the zone
-    for prefix in ['pre_zone', 'post_zone']:
+    for prefix in ['pre_zone', 'post_zone', 'fourlane']:
         for suffix in ['max1s_mph', 'p90_mph', 'above_threshold_s', 'shortfall_mph']: result[prefix + '_' + suffix] = np.nan
     result['zone_entry_mph'] = np.nan
     zones = school_zone_windows(telem, dt)
@@ -119,8 +111,18 @@ def calc_event_features(dr_telem, brake_curves):
         start, end = zones[0]
         result['zone_entry_mph'] = mph.iloc[start]
         for a, b in complete_windows(telem['Speed Limit'].eq(40), dt):
-            if b == start: speed_section('pre_zone', a, b, 40)
+            if b == start:
+                speed_section('pre_zone', a, b, 40)
+
+                # FOUR LANE: road already widens before the 40 sign
+                # checked against video; keep the adjacent 45mph section too
+                road_start = a
+                for prev_start, prev_end in complete_windows(telem['Speed Limit'].eq(45), dt):
+                    if prev_end == a: road_start = prev_start
+                speed_section('fourlane', road_start, b, 40)
             if a == end: speed_section('post_zone', a, b, 35)
+
+    result['fourlane_shortfall40_mph'] = result['fourlane_shortfall_mph']
 
     # HUMPS: two full crests in encounter order
     humps = find_hump_candidates(telem)
@@ -166,11 +168,10 @@ def calc_event_features(dr_telem, brake_curves):
                 if future.sum() and times.iloc[end - 1] >= times.iloc[row] + .5 and lanes.loc[future].eq(lanes.iloc[row]).all(): changes.append(row)
             result['lane_change_count'] = len(changes)
             if changes: result['lane_last_change_lead_s'] = times.iloc[start] - times.iloc[changes[-1]]
-    if DEBUG: print("event counts / school", len(zones), "humps", len(humps), "lane", len(lane_windows))
     return result, humps, lane_windows
 
 
-# HUMP: one matched crest -> crossing and approach features
+# HUMP: 1 matched crest -> crossing and approach features
 def calc_hump_features(telem_df, curves_df, peak):
     t, v = telem_df['Sim Time'], telem_df.Velocity
     dt_srs = t.shift(-1)-t
@@ -180,7 +181,6 @@ def calc_hump_features(telem_df, curves_df, peak):
     five = int(distance.searchsorted(max(0, distance.iloc[peak]-5)))
     feature_dict = dict(crossing_mph=float(v.iloc[peak]/.44704))
 
-    if DEBUG: print("hump peak", peak, "approach rows", a, five, "crossing mph", feature_dict["crossing_mph"])
     if not good.iloc[a:peak].all(): return feature_dict
     signals_df = braking_signals(telem_df)
     moving = v.iloc[a:peak].gt(1)
@@ -200,7 +200,6 @@ def calc_hump_features(telem_df, curves_df, peak):
         approach_brake_count=len(braking),
         brake_onset_distance_m=distance.iloc[peak]-distance.iloc[int(onset.iloc[0].start_row)] if len(onset) else np.nan)
 
-    if DEBUG: print("hump approach", feature_dict)
     return feature_dict
 
 
@@ -234,7 +233,7 @@ def locate_kfc_turn(telem_df):
     ends=angle_srs.index[angle_srs.ge(80)]
     if not len(ends):return None,'missing_turn_end'
     turn_end=int(ends[0])
-    # Do not mistake the preceding intersection's remaining heading change for entry onset
+    # skip the earlier intersection's heading change when finding turn start
     starts=angle_srs.index[angle_srs.ge(10)&angle_srs.shift().lt(10)&(angle_srs.index<turn_end)]
     if not len(starts):return None,'missing_turn_start'
     turn_start=int(starts[-1])
@@ -253,10 +252,9 @@ def locate_kfc_turn(telem_df):
 # KFC: located entry turn -> acceleration and jerk
 
 def calc_kfc_turn_features(telem_df):
-    """Drive telem -> entry accel/jerk dict; no located turn -> NaNs"""
+    """Drive telem -> entry accel/jerk dict; missing turn - NaNs"""
     feature_dict = {"turn_peak_accel_mps2": np.nan, "turn_jerk_rms_mps3": np.nan}
     bounds_dict, status = locate_kfc_turn(telem_df)
-    if DEBUG: print("kfc turn", status, bounds_dict)
     if bounds_dict is None: return feature_dict
 
     start_row = bounds_dict["start_row"]
@@ -273,7 +271,7 @@ def calc_kfc_turn_features(telem_df):
 
 # EVENT WINDOWS: shared detectors and measurements for turns stops and other events
 
-# WINDOWS: keep full runs within one source clock
+# WINDOWS: keep full runs within 1 source clock
 
 def complete_runs(telem, mask, min_s=0):
     t=telem['Sim Time'].to_numpy(float);dt=np.diff(t)
@@ -305,7 +303,7 @@ def junctions(telem):
 # BEHAVIOR: stops acceleration contacts and lane changes -> event rows
 
 def detect(telem):
-    """Telem -> stop/accel/contact/turn/lane change rows; one source clock only"""
+    """Telem -> stop/accel/contact/turn/lane change rows; 1 source clock only"""
     t=telem['Sim Time'].to_numpy(float);rows=[]
     masks=[('stop',telem.Velocity.abs().lt(.3),1.),
            ('acceleration',telem.Acceleration.gt(1),.5),
@@ -326,7 +324,7 @@ def detect(telem):
     return pd.DataFrame(rows,columns=['kind','start_row','end_row','start_s','end_s','value'])
 
 
-# MEASURE: one event window -> feature dict and coverage status
+# MEASURE: 1 event window -> feature dict and coverage status
 
 def summarize(telem):
     """Event telem -> feature dict + status; skip short windows/gaps/missing motion"""
@@ -348,15 +346,6 @@ def summarize(telem):
     distance=np.linalg.norm(np.diff(xy,axis=0),axis=1)
     path=float(np.nansum(distance))
 
-    # check heading wrap / yaw before turn features
-    """
-    motion_check_df = pd.DataFrame({"dt": dt, "speed": v[:-1], "yaw": yaw})
-    motion_check_df["lateral_acc"] = motion_check_df.speed * motion_check_df.yaw
-    print(motion_check_df.head(10))
-    print("moving / turning rows", moving.sum(), turning.sum())
-    print("path", path, "straight line", np.linalg.norm(xy[-1]-xy[0]))
-    # TODO NEED TO look at yaw spikes near junction edges
-    """
 
     result=dict(path_m=path,path_efficiency=float(np.linalg.norm(xy[-1]-xy[0])/path)if path>1 else np.nan,
         abs_turn_deg=float(np.rad2deg(np.abs(np.diff(heading))[moving].sum())),
@@ -374,10 +363,6 @@ def summarize(telem):
         lane_offset_p95=float(telem['Lane Offset'].abs().quantile(.95)),
         heading_error_p95=float(telem['Heading Error'].abs().quantile(.95)),
         contact=float(telem.Collision.gt(0).any()))
-
-    if DEBUG:
-        print("turn yaw p95", result['yaw_rate_p95_deg_s'], "lateral acc p95", result['lateral_acc_p95'])
-        print("turn accel p90", result['turning_accel_p90'], "brake jerk rms", result['brake_jerk_rms'])
 
 
     curves=find_braking_curves(telem.reset_index(drop=True))
@@ -435,8 +420,6 @@ def speed_transitions(telem):
     return pd.DataFrame(rows)
 
 
-
-
 # EVENTS: source local rules -> feature values for each matched window
 
 def calc_event_window_features(telem_df, scenario_id):
@@ -474,7 +457,6 @@ def calc_event_window_features(telem_df, scenario_id):
         for i,peak in enumerate(humps.peak_row):
             x=int(time_srs.searchsorted(time_srs.iloc[peak]-5));y=int(time_srs.searchsorted(time_srs.iloc[peak]+5))
             if x>0 and y<len(part_df):event_windows.append((f'hump{i+1}',x,y,'two_crest_candidate'))
-    # print("test marker windows", event_windows)
     junctions_df=junctions(part_df)
 
 
@@ -505,44 +487,19 @@ def calc_event_window_features(telem_df, scenario_id):
                 else:
                     event_windows.append(('collision1_route_proxy',int(left_turns_df.iloc[1].end_row),int(stop_srs.start_row),'between_encounters_not_hazard_onset'))
         # scenario 3 event 3 can overlap other markers, exclude school and lane 1st
-        # event 3 meaning still unclear - video check
+        # event 3 alone doesn't confirm which hazard this is
         if scenario_id==3:
             occupied=lane_bounds+school_bounds
             for a,b in intervals(part_df.Events.eq(3)):
                 if a>0 and b<len(part_df)and not any(a<y and b>x for x,y in occupied):event_windows.append(('collision2_marker_candidate',a,b,'unvalidated_event3_context'))
-    if DEBUG: print("event windows", scenario_id, event_windows)
 
-    # row bounds can look fine while clock has gaps
-    """
-    windows_df = pd.DataFrame(event_windows, columns=["event", "start_row", "end_row", "rule"])
-    print(windows_df)
-    for window_row in windows_df.itertuples(index=False):
-        window_telem_df = part_df.iloc[window_row.start_row:window_row.end_row]
-        time_diffs_srs = window_telem_df["Sim Time"].diff().iloc[1:]
-        print(window_row.event, "rows", len(window_telem_df), "max dt", time_diffs_srs.max())
-        assert len(window_telem_df) == window_row.end_row - window_row.start_row
-        # TODO NEED TO check source gaps before changing rule
-    # overlaps: which ones actually matter?
-    # kfc entry / full path overlap is expected
-    """
 
     # MEASURE: located rows -> features, keep the 1st full window per event
     for name,a,b,status in event_windows:
         if name in seen:continue  # same event can show up twice in the candidate list
         summary_dict,quality=summarize(part_df.iloc[a:b].reset_index(drop=True))
         window_dicts.append(dict(region=name,status=status,quality=quality,start_s=float(time_srs.iloc[a]),end_s=float(time_srs.iloc[b-1])))
-        if DEBUG:
-            print("event", name, "rows", a, b, quality, "features", len(summary_dict))
-            print("path m", summary_dict.get("path_m"), "efficiency", summary_dict.get("path_efficiency"), "jerk", summary_dict.get("brake_jerk_rms"))
 
-        # check this window against the video
-        """
-        if name == "kfc_entry":
-            event_telem_df = part_df.iloc[a:b]
-            event_telem_df.plot(x="Sim Time", y=["Velocity", "Brake Pedal Force"])
-            #split axes, speed vs brake force
-            # TODO NEED TO get video offset
-        """
         if summary_dict:
             feature_dict.update({name+'__'+k:v for k,v in summary_dict.items()});seen.add(name)
     return feature_dict, window_dicts

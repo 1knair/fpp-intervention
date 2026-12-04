@@ -12,9 +12,9 @@ from sklearn.neural_network import MLPRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 
-# EXPERIMENTS: settings dict -> full feature sets or subsets (TODO flag)
+# EXPERIMENTS: settings dict -> full feature sets or subsets
 def build_experiments(experiments_dict):
-    """Experiment dicts -> run dicts; optinal subsets includes full feature set"""
+    """Experiment dicts -> run dicts; subset testing also includes the full set"""
     runs_dict = {}
     for name, exp_dict in experiments_dict.items():
         if not exp_dict["enabled"]: continue
@@ -41,10 +41,9 @@ def build_experiments(experiments_dict):
 # OUTPUTS: data_df + experiment settings -> dict of Y Series
 def make_y(data_df, exp_dict, all_rating_cols, score_limits_dict):
     # SELECT: individual ratings and their custom sum
-    # todo decide: add individual/sum flag later
-    """Data + experiment -> rating / score srs dict; missing custom rating -> missing custom sum"""
+    """Data + experiment -> Y srs dict; missing rating - missing custom sum"""
     y_dict = {}
-    # redcap ratings alr have all of them, choose all or just our custom target set's ratings
+    # all_rating_cols already includes the selected ratings
     if exp_dict["test_all_ratings"]: selected_rating_cols = all_rating_cols
     else:
         selected_rating_cols = exp_dict["ratings"]
@@ -53,11 +52,10 @@ def make_y(data_df, exp_dict, all_rating_cols, score_limits_dict):
     # SUM: custom target-set ratings -> custom score
     custom_rating_cols = exp_dict["ratings"]
     custom_ratings_df = data_df[custom_rating_cols]
-    custom_sum_srs = custom_ratings_df.sum(axis=1, min_count=len(custom_rating_cols))  # any missing rating -> missing sum
-    y_dict["sum"] = custom_sum_srs
+    custom_sum_srs = custom_ratings_df.sum(axis=1, min_count=len(custom_rating_cols))  # ANY missing rating - missing sum
+    if custom_rating_cols: y_dict["sum"] = custom_sum_srs
 
-    # SCORES: always include the existing scores
-    # todo decide: add existing-scores flag later or keep automatic
+    # SCORES: also predict each assessment score
     for column in score_limits_dict: y_dict[column] = data_df[column]
     return y_dict
 
@@ -74,6 +72,7 @@ def make_model(exp_dict):
             solver="lbfgs",
             max_iter=exp_dict["max_iter"],
             random_state=exp_dict["seed"],
+            max_fun=exp_dict.get("max_fun", 200000),
         )
     else:
         raise ValueError("pick linear, ridge or neural_net")
@@ -81,7 +80,7 @@ def make_model(exp_dict):
     imputer = SimpleImputer(strategy="median", keep_empty_features=True)
     scaler = StandardScaler()
     # PIPELINE: fill missing X values -> scale X -> chosen reg
-    # imputer and scaler fit on training rows only
+    # imputer and scaler fit on TRAINING ROWS ONLY
     model = make_pipeline(imputer, scaler, predictor)
     return model
 
@@ -94,39 +93,24 @@ def predict_split(train_df, eval_df, exp_dict, all_rating_cols, score_limits_dic
     train_y_dict = make_y(train_df, exp_dict, all_rating_cols, score_limits_dict)
     eval_y_dict = make_y(eval_df, exp_dict, all_rating_cols, score_limits_dict)
     prediction_dfs = []
-    # todo maybe combine into 1 multi-output model
-    """
-    train_y_df = pd.DataFrame(train_y_dict)
-    eval_y_df = pd.DataFrame(eval_y_dict)
-    train_x_df = train_df[exp_dict["features"]]
-    eval_x_df = eval_df[exp_dict["features"]]
-
-    multi_model = make_model(exp_dict)
-    # todo missing ratings - each Y currently has different valid rows
-    # multi_model.fit(train_x_df, train_y_df)
-    # multi_pred_arr = multi_model.predict(eval_x_df)
-
-    # todo array columns -> train_y_df.columns -> prediction rows
-    # todo limits differ for ratings vs scores
-    """
     for target_col, train_y_srs in train_y_dict.items():
         eval_y_srs = eval_y_dict[target_col]
         train_mask = train_y_srs.notna()
         eval_mask = eval_y_srs.notna()
+        if not train_mask.any() or not eval_mask.any():
+            print("skipping target with no labeled train/eval rows", target_col)
+            continue
 
         # TRAIN: fit preprocessing and reg using training rows only
         model = make_model(exp_dict)
         train_x_df = train_df.loc[train_mask, exp_dict["features"]]
         eval_x_df = eval_df.loc[eval_mask, exp_dict["features"]]
-        # print("test x y", target_col, train_x_df.shape, train_y_srs.loc[train_mask].shape)
         model.fit(train_x_df, train_y_srs.loc[train_mask])
-        # todo maybe save reg models/weights
 
         # PREDICT: fitted model -> val/test predictions
         raw_pred_arr = model.predict(eval_x_df)
 
         # LIMIT: keep predictions inside the rating or score range
-        # todo maybe define rating maxes in csv
         lower = 0
         if target_col == "sum":
             # custom sum
@@ -137,7 +121,7 @@ def predict_split(train_df, eval_df, exp_dict, all_rating_cols, score_limits_dic
                     upper += 1
 
         elif target_col in score_limits_dict:
-            # existing score
+            # assessment score
             lower, upper = score_limits_dict[target_col]
 
         else:
@@ -153,6 +137,7 @@ def predict_split(train_df, eval_df, exp_dict, all_rating_cols, score_limits_dic
         pred_df["predicted"] = np.clip(raw_pred_arr, lower, upper)
         pred_df["baseline"] = train_y_srs.loc[train_mask].median()
         prediction_dfs.append(pred_df)
+    if not prediction_dfs: raise ValueError("NO LABELS: no requested target has labeled train/eval rows")
     predictions_df = pd.concat(prediction_dfs, ignore_index=True)
 
     # SUM: add individual predictions for the custom score
@@ -217,7 +202,7 @@ def save_results(predictions_df, runs_dict, score_limits_dict, out_dir):
         target_set = ""
         if is_custom: target_set = exp_dict["target_set"]
 
-        # COLLECT: one metrics row per feature combo / Y
+        # COLLECT: 1 metrics row per feature combo / Y
         metric_dict = {
             "experiment": exp_dict["experiment"],
             "feature_set": exp_dict["feature_set"],
@@ -258,9 +243,8 @@ def save_results(predictions_df, runs_dict, score_limits_dict, out_dir):
 def run_regression(experiments_dict, score_limits_dict, run_dir, data_path, data_info_path):
     """Prepared data + exp settings -> val/test files; test participants stay out of training"""
     runs_dict = build_experiments(experiments_dict)
-    # print("test combos", list(runs_dict))
     # LOAD: prepared input table -> training/validation and test rows
-    data_df = pd.read_csv(data_path)
+    data_df = pd.read_csv(data_path, float_precision="round_trip")
     metadata_dict = json.loads(data_info_path.read_text())
     all_rating_cols = metadata_dict["ratings"]
     trainval_df = data_df.loc[data_df.split.ne("test")]
